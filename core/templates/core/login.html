@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <title>登录 - 创新产品管理平台</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'core/app.css' %}">
+</head>
+<body class="login-page">
+  {% include "core/icons.html" %}
+  <div class="login-backdrop" aria-hidden="true"></div>
+  <section class="login-card" aria-labelledby="login-title">
+    <div class="login-brand">
+      <span class="brand-mark">创</span>
+      <div>
+        <strong>创新产品管理平台</strong>
+        <small>Innovation Product Management</small>
+      </div>
+    </div>
+    <h1 id="login-title">欢迎回来</h1>
+    <p>请使用平台账号登录系统</p>
+    {% if error %}<div class="form-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>{{ error }}</div>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <label for="username">用户名</label>
+      <div class="login-input"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg><input id="username" name="username" autocomplete="username" placeholder="请输入用户名" required autofocus></div>
+      <label for="password">密码</label>
+      <div class="login-input"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg><input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required></div>
+      <button class="primary-button" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-logout"></use></svg>登录系统</button>
+    </form>
+  </section>
+  <a class="guest-link" href="{% url 'dashboard' %}"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>以游客身份查看看板</a>
+</body>
+</html>
