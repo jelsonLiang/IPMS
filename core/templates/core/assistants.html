@@ -1,0 +1,17 @@
+{% extends "core/base.html" %}
+{% block breadcrumb %}智能助手管理{% endblock %}
+{% block tab_title %}智能助手管理{% endblock %}
+{% block content %}
+<section class="page-panel">
+  <header class="page-heading"><div><p>智能助手</p><h1>智能助手管理</h1></div>{% if can_system %}<button class="primary-button compact" type="button" onclick="openAssistantCreate()">＋ 新增助手</button>{% endif %}</header>
+  <div class="assistant-cards">
+    {% for config in configs %}
+    <article><span class="assistant-status"></span><div><strong>{{ config.name }}</strong><small>{{ config.get_assistant_type_display }}</small></div><em>{% if config.enabled %}已启用{% else %}未启用{% endif %}</em></article>
+    {% empty %}
+    <article><span class="assistant-status muted"></span><div><strong>SQLBot 智能问数</strong><small>浮窗模式 · 待读取外部地址</small></div><em>未启用</em></article>
+    <article><span class="assistant-status muted"></span><div><strong>MaxKB 文档提取</strong><small>侧边栏 iframe · 待配置</small></div><em>未启用</em></article>
+    <article><span class="assistant-status muted"></span><div><strong>MaxKB 知识问答</strong><small>菜单 iframe · 待读取域名白名单</small></div><em>未启用</em></article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
