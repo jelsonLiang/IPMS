@@ -1,0 +1,29 @@
+{% extends "core/base.html" %}
+{% load core_extras %}
+{% block title %}{{ title }} - 创新产品管理平台{% endblock %}
+{% block breadcrumb %}{{ title }}{% endblock %}
+{% block tab_title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="page-panel">
+  <header class="page-heading">
+    <div><p>业务单据</p><h1>{{ title }}</h1></div>
+    <div class="page-actions">
+      {% if can_delete %}<button class="secondary-button" type="button" onclick="openDeleteDialog('{{ delete_kind }}')"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>删除选中</button>{% endif %}
+      {% if page_key != 'inventory' %}{% if can_manage or role_code == 'user' %}<button class="primary-button compact" type="button" onclick="openRelationForm('{{ title }}')"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新增单据</button>{% endif %}{% endif %}
+    </div>
+  </header>
+  <div id="listToolbar" class="list-toolbar" data-page-key="{{ page_key }}" data-all-columns="{{ all_columns_json }}" data-filter-options="{{ filter_options_json }}" data-pagination="{{ pagination_json }}" data-q="{{ query_state.q }}" data-filter="{{ query_state.filter }}" data-date-from="{{ query_state.date_from }}" data-date-to="{{ query_state.date_to }}" data-visible-columns="{{ visible_column_keys }}" data-fixed-columns="{{ fixed_column_keys }}" data-column-widths="{{ column_widths_json }}" data-column-width-locked="{{ column_width_locked|yesno:'true,false' }}"></div>
+  <div class="table-wrap relation-table">
+    <table class="list-table">
+      <thead><tr><th data-column-key="__select"><input type="checkbox" onchange="toggleSelectAll(this.checked)" aria-label="全选"><span class="column-resizer" title="拖动调整列宽"></span></th>{% for key,label in columns %}<th data-column-key="{{ key }}"><span class="column-label" data-sort-key="{{ key }}" role="button" tabindex="0" title="点击排序">{{ label }}<span class="sort-indicator" aria-hidden="true"></span></span><span class="column-resizer" title="拖动调整列宽"></span></th>{% endfor %}<th data-column-key="__action" class="actions-column"><span class="column-heading">操作</span><span class="column-resizer" title="拖动调整列宽"></span></th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr><td><input type="checkbox" class="row-select" data-id="{{ row|get_item:id_key }}"></td>{% for key,label in columns %}<td>{{ row|get_item:key|default:'—' }}</td>{% endfor %}<td>{% if page_key == 'inventory' %}<button class="row-action" type="button" onclick="openInventoryDialog('{{ row.product_id|escapejs }}')"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>查看</button>{% else %}<button class="row-action" type="button" onclick="openRecordDialog('{{ page_key }}', '{{ row|get_item:id_key|escapejs }}', '{% if can_manage or role_code == 'user' %}edit{% else %}view{% endif %}')">{% if can_manage or role_code == 'user' %}<svg class="icon" aria-hidden="true"><use href="#i-edit"></use></svg>编辑{% else %}<svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>查看{% endif %}</button>{% endif %}</td></tr>
+        {% empty %}
+        <tr><td class="empty-row" colspan="21"><strong>暂无业务数据</strong><span>数据库中尚未建立该类业务记录</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
