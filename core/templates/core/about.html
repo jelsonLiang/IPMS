@@ -1,0 +1,37 @@
+{% extends "core/base.html" %}
+{% block title %}{{ title }} - 创新产品管理平台{% endblock %}
+{% block breadcrumb %}{{ title }}{% endblock %}
+{% block tab_title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="page-panel">
+  <header class="page-heading">
+    <div><p data-i18n="account.center">账户中心</p><h1 data-i18n="account.about">关于</h1></div>
+  </header>
+  <div class="account-card account-sections">
+    <div class="account-section">
+      <h3 data-i18n="about.product">平台名称</h3>
+      <p>创新产品管理平台 · Innovation Product Management</p>
+    </div>
+    <div class="account-section">
+      <h3 data-i18n="about.version">当前版本</h3>
+      <p>{{ app_version }} · 需求基线 ppsms_demand_V1.12</p>
+    </div>
+    <div class="account-section">
+      <h3 data-i18n="about.modules">功能模块</h3>
+      <p>{{ app_modules }}</p>
+    </div>
+    <div class="account-section">
+      <h3 data-i18n="about.arch">技术架构</h3>
+      <p>{{ app_arch }}</p>
+    </div>
+    <div class="account-section">
+      <h3 data-i18n="about.deploy">部署说明</h3>
+      <p>{{ app_deploy }}</p>
+    </div>
+    <div class="account-section">
+      <h3 data-i18n="about.audit">审计与权限</h3>
+      <p data-i18n="about.auditText">平台统一鉴权，按角色控制菜单与操作按钮；关键操作全量写入审计日志。</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
