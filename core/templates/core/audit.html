@@ -1,0 +1,15 @@
+{% extends "core/base.html" %}
+{% load core_extras %}
+{% block breadcrumb %}审计日志{% endblock %}
+{% block tab_title %}审计日志{% endblock %}
+{% block content %}
+<section class="page-panel">
+  <header class="page-heading"><div><p>系统支撑</p><h1>审计日志</h1></div><button class="secondary-button" type="button">导出日志</button></header>
+  <div id="listToolbar" class="list-toolbar" data-page-key="{{ page_key }}" data-all-columns="{{ all_columns_json }}" data-filter-options="{{ filter_options_json }}" data-pagination="{{ pagination_json }}" data-q="{{ query_state.q }}" data-filter="{{ query_state.filter }}" data-date-from="{{ query_state.date_from }}" data-date-to="{{ query_state.date_to }}" data-visible-columns="{{ visible_column_keys }}" data-fixed-columns="{{ fixed_column_keys }}" data-column-widths="{{ column_widths_json }}" data-column-width-locked="{{ column_width_locked|yesno:'true,false' }}"></div>
+  <div class="table-wrap"><table class="list-table"><thead><tr>{% for key,label in columns %}<th data-column-key="{{ key }}"><span class="column-label" data-sort-key="{{ key }}" role="button" tabindex="0" title="点击排序">{{ label }}<span class="sort-indicator" aria-hidden="true"></span></span><span class="column-resizer" title="拖动调整列宽"></span></th>{% endfor %}</tr></thead><tbody>
+  {% for row in rows %}
+  <tr>{% for key,label in columns %}<td>{{ row|get_item:key|default:'—' }}</td>{% endfor %}</tr>
+  {% empty %}<tr><td colspan="{{ columns|length }}" class="empty-row"><strong>暂无审计记录</strong><span>关键操作将按统一口径写入此处</span></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}
