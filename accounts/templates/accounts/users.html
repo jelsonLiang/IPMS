@@ -1,0 +1,16 @@
+{% extends "core/base.html" %}
+{% load core_extras %}
+{% block breadcrumb %}用户与权限{% endblock %}
+{% block tab_title %}用户与权限{% endblock %}
+{% block content %}
+<section class="page-panel">
+  {{ user_management_config|json_script:"userManagementConfig" }}
+  <header class="page-heading"><div><p>系统管理</p><h1>用户与权限</h1></div>{% if can_user_admin %}<button class="primary-button compact" type="button" onclick="openUserCreate()"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新增用户</button>{% endif %}</header>
+  <div id="listToolbar" class="list-toolbar" data-page-key="{{ page_key }}" data-all-columns="{{ all_columns_json }}" data-filter-options="{{ filter_options_json }}" data-pagination="{{ pagination_json }}" data-q="{{ query_state.q }}" data-filter="{{ query_state.filter }}" data-date-from="{{ query_state.date_from }}" data-date-to="{{ query_state.date_to }}" data-visible-columns="{{ visible_column_keys }}" data-fixed-columns="{{ fixed_column_keys }}" data-column-widths="{{ column_widths_json }}" data-column-width-locked="{{ column_width_locked|yesno:'true,false' }}"></div>
+  <div class="table-wrap"><table class="list-table"><thead><tr>{% for key,label in columns %}<th data-column-key="{{ key }}"><span class="column-label" data-sort-key="{{ key }}" role="button" tabindex="0" title="点击排序">{{ label }}<span class="sort-indicator" aria-hidden="true"></span></span><span class="column-resizer" title="拖动调整列宽"></span></th>{% endfor %}<th data-column-key="__action" class="actions-column"><span class="column-heading">操作</span><span class="column-resizer" title="拖动调整列宽"></span></th></tr></thead><tbody>
+  {% for row in rows %}
+  <tr>{% for key,label in columns %}<td>{% if key == 'is_active' %}<span class="status {% if row.is_active %}success{% else %}danger{% endif %}">{% if row.is_active %}启用{% else %}停用{% endif %}</span>{% else %}{{ row|get_item:key|default:'—' }}{% endif %}</td>{% endfor %}<td><button class="row-action" type="button" onclick="openRecordDialog('users', '{{ row.username|escapejs }}', '{% if can_user_admin %}edit{% else %}view{% endif %}')">{% if can_user_admin %}<svg class="icon" aria-hidden="true"><use href="#i-edit"></use></svg>编辑{% else %}<svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>查看{% endif %}</button></td></tr>
+  {% empty %}<tr><td colspan="{{ columns|length|add:1 }}" class="empty-row"><strong>暂无平台用户</strong><span>首次登录前请初始化超级管理员</span></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

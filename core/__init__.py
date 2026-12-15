@@ -1,1 +1,1 @@
-"""Innovation product management platform."""
+"""IPMS (Integrated Product Management System)."""

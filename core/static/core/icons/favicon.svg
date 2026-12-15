@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">创新产品管理平台</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f55d6"/>
+      <stop offset="0.55" stop-color="#2f6bff"/>
+      <stop offset="1" stop-color="#00b4ff"/>
+    </linearGradient>
+    <linearGradient id="fg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d8ecff"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#0b2f8a" flood-opacity="0.42"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="426" cy="86" r="118" fill="#7ce7ff" opacity="0.16"/>
+  <circle cx="74" cy="430" r="92" fill="#ffffff" opacity="0.09"/>
+  <path d="M92 372 L196 292 L284 220 L420 112" fill="none" stroke="#7ce7ff" stroke-width="16" stroke-linecap="round" opacity="0.35"/>
+  <text x="256" y="266" text-anchor="middle" dominant-baseline="central"
+        font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif"
+        font-size="300" font-weight="900" letter-spacing="-8"
+        fill="none" stroke="#7ce7ff" stroke-width="10" opacity="0.55">创</text>
+  <text x="256" y="256" text-anchor="middle" dominant-baseline="central"
+        font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif"
+        font-size="300" font-weight="900" letter-spacing="-8"
+        fill="url(#fg)" filter="url(#shadow)">创</text>
+  <path d="M150 404 L362 404" stroke="#ffffff" stroke-width="12" stroke-linecap="round" opacity="0.72"/>
+  <circle cx="382" cy="404" r="10" fill="#7ce7ff"/>
+</svg>

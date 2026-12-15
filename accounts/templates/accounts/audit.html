@@ -1,0 +1,23 @@
+{% extends "core/base.html" %}
+{% load core_extras %}
+{% block title %}操作日志 - 创新产品管理平台{% endblock %}
+{% block breadcrumb %}操作日志{% endblock %}
+{% block tab_title %}操作日志{% endblock %}
+{% block content %}
+<section class="page-panel">
+  <header class="page-heading">
+    <div><p>系统支撑</p><h1>操作日志</h1></div>
+    <button class="secondary-button" type="button">导出日志</button>
+  </header>
+  <div class="log-subtabs" role="tablist" aria-label="日志类型">
+    <a class="log-subtab {% if log_tab == 'business' %}active{% endif %}" href="?log=business{% if request.GET.embed %}&amp;embed=1{% endif %}" data-self-navigate role="tab" aria-selected="{% if log_tab == 'business' %}true{% else %}false{% endif %}">业务日志</a>
+    {% if show_system_tab %}<a class="log-subtab {% if log_tab == 'system' %}active{% endif %}" href="?log=system{% if request.GET.embed %}&amp;embed=1{% endif %}" data-self-navigate role="tab" aria-selected="{% if log_tab == 'system' %}true{% else %}false{% endif %}">系统日志</a>{% endif %}
+  </div>
+  <div id="listToolbar" class="list-toolbar" data-page-key="{{ page_key }}" data-all-columns="{{ all_columns_json }}" data-filter-options="{{ filter_options_json }}" data-pagination="{{ pagination_json }}" data-q="{{ query_state.q }}" data-filter="{{ query_state.filter }}" data-date-from="{{ query_state.date_from }}" data-date-to="{{ query_state.date_to }}" data-visible-columns="{{ visible_column_keys }}" data-fixed-columns="{{ fixed_column_keys }}" data-column-widths="{{ column_widths_json }}" data-column-width-locked="{{ column_width_locked|yesno:'true,false' }}"></div>
+  <div class="table-wrap"><table class="list-table"><thead><tr>{% for key,label in columns %}<th data-column-key="{{ key }}"><span class="column-label" data-sort-key="{{ key }}" role="button" tabindex="0" title="点击排序">{{ label }}<span class="sort-indicator" aria-hidden="true"></span></span><span class="column-resizer" title="拖动调整列宽"></span></th>{% endfor %}</tr></thead><tbody>
+  {% for row in rows %}
+  <tr>{% for key,label in columns %}<td>{{ row|get_item:key|default:'—' }}</td>{% endfor %}</tr>
+  {% empty %}<tr><td colspan="{{ columns|length }}" class="empty-row"><strong>暂无日志记录</strong><span>关键操作将按统一口径写入此处</span></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

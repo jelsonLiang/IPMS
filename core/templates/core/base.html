@@ -1,13 +1,17 @@
 <!doctype html>
-<html lang="{% if ui_language == 'en' %}en{% else %}zh-CN{% endif %}" data-theme="light" data-language="{{ ui_language|default:'zh-hans' }}" data-authenticated="{% if request.user.is_authenticated %}1{% else %}0{% endif %}" data-user-key="{% if request.user.is_authenticated %}{{ request.user.username|escape }}{% else %}guest{% endif %}"{% if request.GET.embed %} data-embed="1"{% endif %}>
+<html lang="{% if ui_language == 'en' %}en{% else %}zh-CN{% endif %}" data-theme="light" data-language="{{ ui_language|default:'zh-hans' }}" data-authenticated="{% if request.user.is_authenticated %}1{% else %}0{% endif %}" data-user-key="{% if request.user.is_authenticated %}{{ request.user.username|escape }}{% else %}guest{% endif %}" data-user-id="{% if request.user.is_authenticated %}{{ request.user.id }}{% else %}0{% endif %}"{% if request.GET.embed %} data-embed="1"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
   <title>{% block title %}创新产品管理平台{% endblock %}</title>
-  <meta name="theme-color" content="#f4f7fb">
+  <meta name="theme-color" content="#2f6bff">
   {% load static %}
+  <link rel="icon" type="image/svg+xml" href="{% static 'core/icons/favicon.svg' %}">
+  <link rel="alternate icon" href="{% static 'core/icons/favicon.ico' %}" sizes="16x16 32x32 48x48">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'core/icons/apple-touch-icon.png' %}">
+  <link rel="manifest" href="{% static 'core/manifest.json' %}">
   <link rel="stylesheet" href="{% static 'core/app.css' %}">
 </head>
 <body{% if not request.GET.embed %} class="shell-page"{% endif %}>
@@ -18,7 +22,7 @@
   <aside class="sidebar" id="sidebar" aria-label="主导航">
     <div class="brand">
       <a class="brand-link" href="{% url 'dashboard' %}" aria-label="创新产品管理平台首页" data-nav-href>
-        <span class="brand-mark">创</span>
+        <img class="brand-mark" src="{% static 'core/icons/favicon.svg' %}" alt="" aria-hidden="true">
         <span class="brand-name">创新产品管理平台</span>
       </a>
       <button class="sidebar-collapse" id="sidebarCollapse" type="button" aria-label="折叠导航" aria-expanded="true" title="折叠导航" data-tooltip="折叠导航">
@@ -45,16 +49,27 @@
       <span>创新产品管理平台</span>
       <b>/</b>
       <strong>{% block breadcrumb %}数据看板{% endblock %}</strong>
+      <div class="assistant-shortcuts" id="assistantShortcuts">
+        <div class="assistant-shortcut-visible" id="assistantShortcutVisible">
+          {% for link in general_assistant_links %}
+          <a class="assistant-shortcut assistant-shortcut-link" href="{{ link.entry_url }}" target="_blank" rel="noopener noreferrer" data-shortcut-id="{{ link.id }}" title="打开智能助手：{{ link.name }}"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg><span>{{ link.name }}</span></a>
+          {% endfor %}
+        </div>
+        <div class="assistant-shortcut-more" hidden>
+          <button class="assistant-shortcut-more-button" type="button" aria-expanded="false">更多助手（0）</button>
+          <div class="assistant-shortcut-menu" id="assistantShortcutMenu" hidden></div>
+        </div>
+      </div>
     </div>
     <div class="top-actions">
       <button class="icon-button" type="button" data-theme-toggle aria-label="切换深浅主题" data-tooltip="切换主题">
         <svg class="icon" aria-hidden="true"><use href="#i-sun" class="theme-icon-sun"></use><use href="#i-moon" class="theme-icon-moon"></use></svg>
       </button>
-      <button class="icon-button" type="button" aria-label="刷新页面" data-tooltip="刷新页面" onclick="window.PPSMS_reloadTab && window.PPSMS_reloadTab()">
+      <button class="icon-button" type="button" aria-label="刷新页面" data-tooltip="刷新页面" onclick="window.IPMS_reloadTab && window.IPMS_reloadTab()">
         <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
       </button>
       {% if not is_guest %}
-      <button class="icon-button assistant-trigger" type="button" aria-label="打开智能助手" data-tooltip="智能助手" onclick="toggleAssistant()">
+      <button class="icon-button assistant-trigger" type="button" aria-label="打开智能问数" data-tooltip="智能问数" onclick="toggleAssistant()">
         <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
       </button>
       {% endif %}
@@ -95,28 +110,12 @@
       <div class="tabs" id="tabsBar" role="tablist" aria-label="已打开页面">
         {% block tabs %}{% endblock %}
       </div>
-      <button class="close-all-tabs" id="closeAllTabs" type="button" title="关闭除数据看板外的所有页面" aria-label="关闭所有页面" onclick="window.PPSMS_closeAllTabs && window.PPSMS_closeAllTabs()"><svg class="icon" aria-hidden="true"><use href="#i-close-all"></use></svg><span>关闭所有</span></button>
+      <button class="close-all-tabs" id="closeAllTabs" type="button" title="关闭除数据看板外的所有页面" aria-label="关闭所有页面" onclick="window.IPMS_closeAllTabs && window.IPMS_closeAllTabs()"><svg class="icon" aria-hidden="true"><use href="#i-close-all"></use></svg><span>关闭所有</span></button>
     </div>
     <div class="tab-frames" id="tabFrames"></div>
   </div>
 
   {% if not is_guest %}
-  <aside class="assistant-panel" id="assistantPanel" aria-label="智能助手" aria-hidden="true">
-    <header>
-      <div>
-        <span class="assistant-status"></span>
-        <strong>智能助手</strong>
-      </div>
-      <button type="button" onclick="toggleAssistant()" aria-label="收起智能助手"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
-    </header>
-    <div class="assistant-body">
-      <div class="assistant-empty">
-        <span><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></span>
-        <strong>助手入口尚未配置</strong>
-        <p>可在智能助手管理中设置 SQLBot 或 MaxKB 地址。</p>
-      </div>
-    </div>
-  </aside>
   <button class="sqlbot-fab" type="button" aria-label="打开 SQLBot 智能问数" onclick="toggleAssistant()"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></button>
   {% endif %}
   {% endif %}
@@ -141,15 +140,15 @@
         <button type="button" class="primary-button" id="dialogSubmit" onclick="submitBusinessForm()">保存并提交</button>
       </footer>
     </form>
+    <div class="toast-stack modal-toast-stack" id="modalToastStack" aria-live="polite"></div>
   </dialog>
   <script src="{% static 'core/vendor/Sortable.min.js' %}"></script>
-  <script src="{% static 'core/app.js' %}"></script>
+  <script type="module" src="{% static 'core/app.js' %}"></script>
   <script>
     function toggleAssistant() {
-      const panel = document.getElementById('assistantPanel');
-      if (!panel) return;
-      const open = panel.classList.toggle('open');
-      panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+      if (window.IPMSAssistant && typeof window.IPMSAssistant.toggle === 'function') {
+        window.IPMSAssistant.toggle();
+      }
     }
   </script>
 </body>

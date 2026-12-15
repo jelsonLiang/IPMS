@@ -1,0 +1,28 @@
+{% extends "core/base.html" %}
+{% block title %}{{ title }} - 创新产品管理平台{% endblock %}
+{% block breadcrumb %}{{ title }}{% endblock %}
+{% block tab_title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="page-panel">
+  <header class="page-heading">
+    <div><p data-i18n="account.center">账户中心</p><h1 data-i18n="account.profile">用户信息</h1></div>
+    <a class="secondary-button" href="{% url 'account-password' %}" data-i18n="account.password">密码修改</a>
+  </header>
+  <div class="account-card">
+    <div class="account-hero">
+      <span class="account-avatar">{{ account_username|slice:':1'|upper }}</span>
+      <div><h2>{{ account_name }}</h2><p>@{{ account_username }} · {{ account_role }}</p></div>
+    </div>
+    <div class="account-info-grid">
+      <div class="account-info-item"><span data-i18n="account.field.username">登录账号</span><strong>{{ account_username }}</strong></div>
+      <div class="account-info-item"><span data-i18n="account.field.name">姓名</span><strong>{{ account_name }}</strong></div>
+      <div class="account-info-item"><span data-i18n="account.field.role">角色</span><strong>{{ account_role }}</strong></div>
+      <div class="account-info-item"><span data-i18n="account.field.email">邮箱</span><strong>{{ account_email }}</strong></div>
+      <div class="account-info-item"><span data-i18n="account.field.status">账号状态</span><strong>{{ account_status }}</strong></div>
+      <div class="account-info-item"><span data-i18n="account.field.language">界面语言</span><strong>{{ account_language }}</strong></div>
+      <div class="account-info-item"><span data-i18n="account.field.joined">创建时间</span><strong>{{ account_joined }}</strong></div>
+      <div class="account-info-item"><span data-i18n="account.field.lastLogin">最后登录</span><strong>{{ account_last_login }}</strong></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

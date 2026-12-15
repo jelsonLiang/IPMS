@@ -1,0 +1,46 @@
+{% extends "core/base.html" %}
+{% block breadcrumb %}智能助手管理{% endblock %}
+{% block tab_title %}智能助手管理{% endblock %}
+{% block content %}
+<section class="page-panel">
+  {{ assistant_management_config|json_script:"assistantManagementConfig" }}
+  <header class="page-heading"><div><p>智能助手</p><h1>智能助手管理</h1></div>{% if can_assistant %}<button class="primary-button compact" type="button" onclick="openAssistantCreate()">＋ 新增助手</button>{% endif %}</header>
+  <div class="assistant-cards">
+    {% for config in configs %}
+    <article class="assistant-card{% if config.enabled %} assistant-card-enabled{% else %} assistant-card-disabled{% endif %}{% if not config.can_edit %} assistant-card-readonly{% endif %}" data-assistant-id="{{ config.id }}" draggable="{% if config.can_edit %}true{% else %}false{% endif %}">
+      <span class="assistant-status{% if not config.enabled %} muted{% endif %}"></span>
+      <div class="assistant-card-main">
+        <div class="assistant-card-heading">
+          <div class="assistant-card-title">
+            <strong>{{ config.name }}</strong>
+            <span class="assistant-scope-chip assistant-scope-chip--{{ config.scope }}">{{ config.get_scope_display }}</span>
+          </div>
+          <div class="assistant-card-status">
+            <span class="assistant-enabled-label{% if not config.enabled %} muted{% endif %}">{% if config.enabled %}已启用{% else %}已停用{% endif %}</span>
+            {% if config.can_edit %}
+            <label class="switch assistant-enable-switch" title="{% if config.enabled %}点击停用{% else %}点击启用{% endif %}">
+              <input type="checkbox" {% if config.enabled %}checked{% endif %} data-assistant-toggle="{{ config.id }}">
+              <span></span>
+            </label>
+            {% endif %}
+          </div>
+        </div>
+        <small class="assistant-card-meta">
+          <span class="assistant-card-pill assistant-card-pill-owner">{{ config.owner.username|default:'系统' }}</span>
+          <span class="assistant-card-pill assistant-card-pill-embed">{{ config.get_embed_mode_display }}</span>
+        </small>
+        <small class="assistant-card-description">{{ config.description|default:'暂无介绍' }}</small>
+      </div>
+      {% if config.can_edit %}
+      <div class="assistant-card-actions">
+        <button class="row-action" type="button" data-assistant-edit="{{ config.id }}">编辑</button>
+        <button class="row-action danger-button" type="button" data-assistant-delete="{{ config.id }}" data-assistant-name="{{ config.name|escape }}">删除</button>
+      </div>
+      {% endif %}
+    </article>
+    {% empty %}
+    <div class="assistant-empty-state">未配置智能助手，请配置属于你的助手，享受人工智能带给你的乐趣吧！</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,5 +1,5 @@
 """
-URL configuration for ppsms_V01 project.
+URL configuration for IPMS project.
 
 The `urlpatterns` list routes URLs to views. For more information please see:
     https://docs.djangoproject.com/en/5.2/topics/http/urls/
@@ -20,4 +20,9 @@ from django.urls import include, path
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('core.urls')),
+    path('', include('accounts.urls')),
+    path('', include('assistant.urls')),
+    path('', include('business.urls')),
+    path('', include('dashboard.urls')),
+    path('', include('attachments.urls')),
 ]

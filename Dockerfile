@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-ARG VERSION=1.0
+ARG VERSION=2.0
 LABEL org.opencontainers.image.title="IPMS" \
       org.opencontainers.image.description="Integrated Product Management System" \
       org.opencontainers.image.version="${VERSION}" \
@@ -16,4 +16,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN python manage.py collectstatic --noinput
 EXPOSE 8080
-CMD ["sh", "-c", "python manage.py migrate --database default && exec gunicorn ppsms_V01.wsgi:application --bind 0.0.0.0:8080 --workers 3 --timeout 120"]
+CMD ["sh", "-c", "python manage.py migrate --database default && exec gunicorn ipms.wsgi:application --bind 0.0.0.0:8080 --workers 3 --timeout 120"]

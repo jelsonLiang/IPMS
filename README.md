@@ -1,10 +1,10 @@
 # IPMS
 
-IPMS（Integrated Product Management System）是创新产品管理平台的 Docker 化版本。
+IPMS（Integrated Product Management System）是IPMS的 Docker 化版本。
 
-- 项目版本：1.0
+- 项目版本：2.0
 - 开发者：0+3 代码库
-- 容器镜像：`ghcr.io/jelsonliang/ipms:1.0`
+- 容器镜像：`ghcr.io/jelsonliang/ipms:2.0`
 
 ## 本地运行
 
@@ -22,6 +22,6 @@ docker compose up --build
 推送到 `main`/`master` 分支或创建版本标签后，GitHub Actions 会自动构建并发布镜像：
 
 ```text
-ghcr.io/jelsonliang/ipms:1.0
+ghcr.io/jelsonliang/ipms:2.0
 ghcr.io/jelsonliang/ipms:latest
 ```
