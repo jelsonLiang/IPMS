@@ -3,7 +3,7 @@
  * 同时实现分页、筛选、排序、冻结列偏移、单元格提示和横向滚动与粘性工具栏同步。
  */
 
-import {toast, postJson, escapeHtml, handleSessionExpired} from './core-utils.js';
+import {toast, postJson, escapeHtml, getJson} from './core-utils.js';
 
   let suppressHeaderSortUntil = 0;
 
@@ -466,13 +466,10 @@ import {toast, postJson, escapeHtml, handleSessionExpired} from './core-utils.js
     toolbar.classList.add('is-updating');
     try {
       const fragmentUrl = url + (url.includes('?') ? '&' : '?') + 'fragment=1';
-      const response = await fetch(fragmentUrl, {
+      const data = await getJson(fragmentUrl, {
         headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
         signal: controller.signal,
       });
-      const data = await response.json().catch(() => ({}));
-      if (handleSessionExpired(response, data)) return;
-      if (!response.ok) throw new Error(data.detail || '列表刷新失败');
       if (token !== fragmentSeq) return;
       applyListFragment(data, {history: options.history || 'push', url});
       stickyControl()?.lock();

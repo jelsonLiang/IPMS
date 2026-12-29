@@ -23,7 +23,7 @@ from business.views import (
 from core.constants import (
     DEFAULT_SORT_CONFIG, LIST_COLUMNS, ORM_SORT_FIELDS, UI_LANGUAGE_CHOICES, USER_ROLE_LABELS,
 )
-from core.list_views import list_login_required, render_list
+from core.list_views import list_filter_params, list_login_required, render_list
 from core.middleware import DEFAULT_IDLE_TIMEOUT_HOURS
 from core.services import (
     _audit, _audit_failure, _canonical_user_role_code, _can_manage_users,
@@ -63,10 +63,11 @@ def users(request):
     if not context['can_user_admin']:
         return HttpResponseForbidden('当前角色无用户管理权限')
     page, page_size = _list_page_args(request)
-    query = (request.GET.get('q') or '').strip()
-    filter_value = (request.GET.get('filter') or '').strip()
-    date_from = (request.GET.get('date_from') or '').strip()
-    date_to = (request.GET.get('date_to') or '').strip()
+    filters = list_filter_params(request)
+    query = filters['q']
+    filter_value = filters['filter']
+    date_from = filters['date_from']
+    date_to = filters['date_to']
     queryset = _visible_user_queryset(request, User.objects.select_related('profile__role').all())
     if query:
         queryset = queryset.filter(
@@ -149,10 +150,11 @@ def audit_log(request):
     page_title = '系统日志' if is_system else '业务日志'
 
     page, page_size = _list_page_args(request)
-    query = (request.GET.get('q') or '').strip()
-    filter_value = (request.GET.get('filter') or '').strip()
-    date_from = (request.GET.get('date_from') or '').strip()
-    date_to = (request.GET.get('date_to') or '').strip()
+    filters = list_filter_params(request)
+    query = filters['q']
+    filter_value = filters['filter']
+    date_from = filters['date_from']
+    date_to = filters['date_to']
     queryset = AuditLog.objects.select_related('actor').all()
     role_code = ctx['role_code']
     if role_code == 'user':

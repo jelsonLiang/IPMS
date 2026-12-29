@@ -12,6 +12,14 @@ from django.shortcuts import render
 from django.template.loader import render_to_string
 
 
+def list_filter_params(request):
+    """读取并规范化列表页共用的搜索筛选参数。"""
+    return {
+        key: (request.GET.get(key) or '').strip()
+        for key in ('q', 'filter', 'date_from', 'date_to')
+    }
+
+
 def list_login_required(view_func):
     """列表页登录校验：fragment 的 AJAX 请求未登录时返回 401 JSON，其余行为保持 login_required。
 

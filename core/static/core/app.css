@@ -531,6 +531,22 @@ html[data-embed="1"] .toast-stack { top: 16px; }
 .form-extract-status.error { color: #dc2626; }
 .form-extract-status.working { color: #2563eb; }
 .form-extract-button { align-self: flex-start; }
+.form-extract-result { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; padding-top: 8px; border-top: 1px solid #e4eaf2; }
+.form-extract-result[hidden] { display: none; }
+.form-extract-result-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.form-extract-section { display: flex; flex-direction: column; gap: 4px; }
+.form-extract-section-title { font-size: 12px; font-weight: 700; color: var(--ink); }
+.form-extract-kv { display: flex; align-items: baseline; gap: 8px; font-size: 12px; line-height: 1.5; }
+.form-extract-kv > span { flex: 0 0 auto; color: #64748b; }
+.form-extract-kv > strong { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.form-extract-kv.is-warning > strong { color: #b54708; }
+.form-extract-detail-list { display: flex; flex-direction: column; gap: 4px; }
+.form-extract-detail-row { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 5px 8px; border: 1px solid #e4eaf2; border-radius: 6px; background: #fff; font-size: 12px; }
+.form-extract-detail-row .is-warning { color: #b54708; }
+.form-extract-detail-index { color: #64748b; font-weight: 600; }
+.form-extract-warning { font-size: 12px; color: #b54708; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 6px; padding: 5px 8px; overflow-wrap: anywhere; }
+.form-extract-json summary { cursor: pointer; font-size: 12px; color: #2563eb; }
+.form-extract-json pre { margin: 6px 0 0; padding: 8px; border-radius: 6px; background: #0f172a; color: #e2e8f0; font-size: 11px; line-height: 1.5; overflow-x: auto; max-height: 240px; }
 .form-dialog:has(.form-extract-layout) { width: min(1100px, 94vw); max-width: 94vw; }
 .required-mark { display: inline-block; margin-right: 4px; color: #d92d20; font-weight: 700; }
 .field-label-text { display: inline-flex; align-items: center; white-space: nowrap; }

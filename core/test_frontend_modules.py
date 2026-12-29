@@ -33,7 +33,7 @@ def frontend_sources():
 class FrontendModuleTests(SimpleTestCase):
     def test_base_template_loads_app_as_module(self):
         text = BASE_TEMPLATE.read_text(encoding='utf-8')
-        self.assertIn('type="module" src="{% static \'core/app.js\' %}"', text)
+        self.assertIn('type="module" src="{% static_v \'core/app.js\' %}"', text)
 
     def test_module_files_exist_in_both_static_locations(self):
         for name in MODULE_NAMES:

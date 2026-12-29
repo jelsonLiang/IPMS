@@ -22,7 +22,7 @@ from .models import ListColumnPreference
 from accounts.models import AuditLog, Role, UserProfile
 from assistant.models import AssistantConfig
 from core.constants import LIST_COLUMNS, ORM_SORT_FIELDS, default_order_sql, default_sort_state
-from core.list_views import list_login_required, render_list
+from core.list_views import list_filter_params, list_login_required, render_list
 from core.middleware import DEFAULT_IDLE_TIMEOUT_HOURS, idle_timeout_hours_for
 from core.services import (
     _audit, _canonical_user_role_code, _can_manage_assistants, _can_manage_users,
@@ -2085,16 +2085,17 @@ def _sql_filter_args(request, search_columns, filter_column, date_column):
     # 列名来自配置白名单，用户输入仅作为 %s 参数绑定，避免 SQL 注入。
     clauses = []
     params = []
-    query = (request.GET.get('q') or '').strip()
+    filters = list_filter_params(request)
+    query = filters['q']
+    filter_value = filters['filter']
+    date_from = filters['date_from']
+    date_to = filters['date_to']
     if query and search_columns:
         clauses.append('(' + ' OR '.join(f'{column} LIKE %s' for column in search_columns) + ')')
         params.extend([f'%{query}%'] * len(search_columns))
-    filter_value = (request.GET.get('filter') or '').strip()
     if filter_value and filter_value != 'all' and filter_column:
         clauses.append(f'{filter_column}=%s')
         params.append(filter_value)
-    date_from = (request.GET.get('date_from') or '').strip()
-    date_to = (request.GET.get('date_to') or '').strip()
     if date_from and date_column:
         clauses.append(f'{date_column}>=%s')
         params.append(date_from)
@@ -2144,6 +2145,7 @@ def _sql_list_context(request, page_key, title, select_sql, from_sql, all_column
     except Exception:
         rows, total = [], 0
     visible = _visible_columns(request, page_key, all_columns)
+    pagination = _pagination_info(page, page_size, total)
     context = base_context(request, page_key)
     context.update({
         'title': title,
@@ -2163,8 +2165,8 @@ def _sql_list_context(request, page_key, title, select_sql, from_sql, all_column
             [column for column in all_columns if column[0] not in HIDDEN_MENU_COLUMNS.get(page_key, ())],
             ensure_ascii=False,
         ),
-        'pagination': _pagination_info(page, page_size, total),
-        'pagination_json': json.dumps(_pagination_info(page, page_size, total), ensure_ascii=False),
+        'pagination': pagination,
+        'pagination_json': json.dumps(pagination, ensure_ascii=False),
         'page_size': page_size,
         'page_sizes': PAGE_SIZE_CHOICES,
         'filter_options': filter_options or [],
@@ -2195,6 +2197,7 @@ def _orm_list_context(request, page_key, title, rows, total, filter_options=None
     """
     page, page_size = _list_page_args(request)
     pagination = _pagination_info(page, page_size, total)
+    default_state = default_sort_state(page_key)
     visible = _visible_columns(request, page_key, LIST_COLUMNS[page_key])
     context = base_context(request, page_key)
     context.update({
@@ -2204,8 +2207,8 @@ def _orm_list_context(request, page_key, title, rows, total, filter_options=None
         'fixed_column_keys': ','.join(FIXED_COLUMNS.get(page_key, ())),
         'sort_key': sort_state['key'] if sort_state else '',
         'sort_order': sort_state['order'] if sort_state else '',
-        'default_sort_key': (default_sort_state(page_key) or {}).get('key', ''),
-        'default_sort_order': (default_sort_state(page_key) or {}).get('order', ''),
+        'default_sort_key': (default_state or {}).get('key', ''),
+        'default_sort_order': (default_state or {}).get('order', ''),
         'column_widths_json': json.dumps(_column_widths(request, page_key), ensure_ascii=False),
         'column_width_locked': _column_width_locked(request, page_key),
         'rows': rows,

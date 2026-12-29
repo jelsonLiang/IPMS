@@ -35,6 +35,132 @@ class FormExtractHelperTests(TestCase):
         self.assertIn('产品名称', prompt)
         self.assertIn('材料内容', prompt)
 
+    def test_build_prompt_describes_lookup_kinds(self):
+        prompt = build_extract_prompt(
+            '材料内容', [],
+            [{'name': 'product_id', 'label': '产品', 'kind': 'products'}],
+        )
+        self.assertIn('"kind": "products"', prompt)
+        self.assertIn('product_code', prompt)
+
+    def test_build_prompt_requests_customer_profile(self):
+        prompt = build_extract_prompt(
+            '材料内容',
+            [{'name': 'customer_id', 'label': '客户', 'kind': 'customers'}],
+            [],
+        )
+        self.assertIn('"customer"', prompt)
+        self.assertIn('address_district', prompt)
+        self.assertIn('customer_person', prompt)
+
+    def test_parse_extract_response_keeps_customer_object(self):
+        raw = (
+            '{"main": {"id": "S1"}, "details": [], '
+            '"customer": {"customer_name": "玉溪红塔供电局", "number": "15188188723", "empty": ""}}'
+        )
+        result = parse_extract_response(raw)
+        self.assertEqual(result['customer']['customer_name'], '玉溪红塔供电局')
+        self.assertEqual(result['customer']['number'], '15188188723')
+        self.assertNotIn('empty', result['customer'])
+
+    def test_resolve_lookup_fields_fallback_uses_product_code_from_raw_text(self):
+        detail_fields = [{'name': 'product_id', 'label': '产品', 'kind': 'products'}]
+        result = {'main': {}, 'details': [{'product_id': '名称不准', 'product_amount': '2'}]}
+        raw_text = '商品编号：0001255133\t商户商品编号：gdnhsjy-64'
+        product_row = {
+            'id': '0001255133',
+            'name': '预付费式售电终端（YXDi-220-103）',
+            'product_model': 'YXDi-220-103',
+        }
+        with mock.patch('core.form_extract.business_rows', return_value=[product_row]):
+            resolved = form_extract.resolve_lookup_fields(
+                result, [], detail_fields, raw_text=raw_text,
+            )
+        self.assertEqual(resolved['details'][0]['product_id'], '0001255133')
+        self.assertEqual(resolved['details'][0]['product_name'], '预付费式售电终端（YXDi-220-103）')
+        self.assertNotIn('warnings', resolved)
+
+    def test_resolve_lookup_fields_unmatched_customer_builds_profile(self):
+        fields = [{'name': 'customer_id', 'label': '客户', 'kind': 'customers'}]
+        result = {
+            'main': {'id': '0504EPO202611000382', 'customer_id': '玉溪红塔供电局'},
+            'details': [{'product_amount': '40'}],
+            'customer': {
+                'customer_name': '玉溪红塔供电局',
+                'customer_person': '袁绒',
+                'number': '15188188723',
+                'address_province': '云南',
+                'address_city': '玉溪',
+                'address_district': '红塔区',
+                'address_details': '城区 玉兴路73号玉溪红塔供电局',
+            },
+        }
+
+        def fake_rows(sql, params=None):
+            if 'FROM customer' in sql:
+                return []
+            if 'level=1' in sql:
+                return [{'id': 1, 'name': '云南省'}]
+            if 'level=2' in sql:
+                self.assertEqual(params, [1])
+                return [{'id': 10, 'name': '玉溪市'}]
+            if 'level=3' in sql:
+                self.assertEqual(params, [10])
+                return [{'id': 100, 'name': '红塔区'}]
+            return []
+
+        with mock.patch('core.form_extract.business_rows', side_effect=fake_rows):
+            resolved = form_extract.resolve_lookup_fields(result, fields, [])
+        self.assertEqual(resolved['main']['customer_id'], '')
+        self.assertEqual(resolved['main']['customer_name'], '玉溪红塔供电局')
+        profile = resolved['customer_profile']
+        self.assertEqual(profile['customer_name'], '玉溪红塔供电局')
+        self.assertEqual(profile['customer_person'], '袁绒')
+        self.assertEqual(profile['number'], '15188188723')
+        self.assertEqual(profile['address_province'], '云南省')
+        self.assertEqual(profile['address_city'], '玉溪市')
+        self.assertEqual(profile['address_district'], '红塔区')
+        self.assertEqual(profile['address_details'], '城区 玉兴路73号玉溪红塔供电局')
+        self.assertIn('未匹配到客户：玉溪红塔供电局，已填入新增客户区域，请核对后保存', resolved['warnings'])
+
+    def test_resolve_lookup_fields_matches_product_and_customer(self):
+        fields = [{'name': 'customer_id', 'label': '客户', 'kind': 'customers'}]
+        detail_fields = [{'name': 'product_id', 'label': '产品', 'kind': 'products'}]
+        result = {
+            'main': {'id': '0504EPO202611000382', 'sales_date': '2026-11-23', 'customer_id': '玉溪红塔供电局'},
+            'details': [
+                {
+                    'product_id': '台架整体防护小动物触碰的隔离式装置-变压器台区',
+                    'product_code': '0001225446',
+                    'product_amount': '40',
+                },
+                {'product_id': '不存在的产品', 'product_amount': '2'},
+            ],
+        }
+
+        def fake_rows(sql, params=None):
+            if 'product' in sql:
+                return [{
+                    'id': '0001225446',
+                    'name': '台架整体防护小动物触碰的隔离式装置-变压器台区',
+                    'product_model': 'TA-1',
+                }]
+            return [{'id': 'C001', 'name': '玉溪红塔供电局'}]
+
+        with mock.patch('core.form_extract.business_rows', side_effect=fake_rows):
+            resolved = form_extract.resolve_lookup_fields(result, fields, detail_fields)
+        self.assertEqual(resolved['main']['customer_id'], 'C001')
+        self.assertEqual(resolved['main']['customer_name'], '玉溪红塔供电局')
+        self.assertEqual(resolved['details'][0]['product_id'], '0001225446')
+        self.assertEqual(
+            resolved['details'][0]['product_name'],
+            '台架整体防护小动物触碰的隔离式装置-变压器台区',
+        )
+        self.assertEqual(resolved['details'][1]['product_id'], '')
+        self.assertEqual(resolved['details'][1]['product_name'], '不存在的产品')
+        self.assertEqual(resolved['details'][1]['product_amount'], '2')
+        self.assertIn('未匹配到产品：不存在的产品，请手动选择', resolved['warnings'])
+
     def test_extract_uploaded_text_closes_temp_file_before_handler(self):
         upload = SimpleUploadedFile('sample.pdf', b'file-bytes', content_type='application/pdf')
 
@@ -46,6 +172,16 @@ class FormExtractHelperTests(TestCase):
             text, notice = form_extract.extract_uploaded_text(upload, '.pdf')
         self.assertEqual(text, 'file-bytes')
         self.assertIsNone(notice)
+
+    def test_ocr_lines_sorts_by_visual_rows(self):
+        result = [
+            [[[100, 10], [150, 10], [150, 22], [100, 22]], '右侧', 0.9],
+            [[[10, 11], [50, 11], [50, 21], [10, 21]], '左侧', 0.9],
+            [[[10, 40], [50, 40], [50, 52], [10, 52]], '第二行', 0.9],
+        ]
+        text = form_extract._ocr_lines(result)
+        self.assertEqual(text.splitlines()[0], '左侧\t右侧')
+        self.assertEqual(text.splitlines()[1], '第二行')
 
     def test_extract_text_from_image_uses_rapidocr(self):
         box = [[0, 0], [10, 0], [10, 10], [0, 10]]

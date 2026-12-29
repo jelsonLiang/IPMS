@@ -11,16 +11,6 @@ import './js/forms-dialogs.js';
 import './js/shell-tabs.js';
 import {syncAssistantShortcutOrderAcrossFrames, initAssistantShortcuts, syncAssistantOrderOnLoad} from './js/top-shortcuts.js';
 (function () {
-
-
-
-
-
-
-
-
-
-
   const selectionKey = () => {
     const pageKey = document.getElementById('listToolbar')?.dataset.pageKey;
     return pageKey ? `ipms:selection:${pageKey}` : '';
@@ -130,8 +120,6 @@ import {syncAssistantShortcutOrderAcrossFrames, initAssistantShortcuts, syncAssi
     if (!table) return;
     const tbody = table.tBodies[0];
     if (!tbody) return;
-    let pageSize = 15;
-    let page = 1;
 
     const search = document.querySelector('.search-box input');
     if (search) {
@@ -320,13 +308,8 @@ import {syncAssistantShortcutOrderAcrossFrames, initAssistantShortcuts, syncAssi
   })();
 
 
-
-
   initTable();
   initSelection();
-
-
-
 
   document.getElementById('listToolbar') && initListToolbar();
   initAssistantShortcuts();

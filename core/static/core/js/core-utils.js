@@ -4,6 +4,9 @@
 
   const csrf = document.cookie.split('; ').find((row) => row.startsWith('csrftoken='))?.split('=')[1] || '';
   const TOAST_DURATION = 3000;
+  const HTML_ESCAPE_MAP = {
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  };
   /**
    * 在页面 toast 容器中显示提示信息；若表单弹窗打开则优先使用弹窗内的提示容器，并在悬停时暂停自动消失。
    * @param {string} message - 要显示的提示文本。
@@ -76,16 +79,12 @@
    * @returns {Promise<Object>} 解析后的响应 JSON 数据。
    */
   export async function postJson(url, payload, options = {}) {
-    const response = await fetch(url, {
+    return requestJson(url, {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
       body: JSON.stringify(payload),
       ...(options.keepalive ? {keepalive: true} : {}),
-    });
-    const data = await response.json();
-    if (handleSessionExpired(response, data)) throw new Error(data.detail || '登录已超时');
-    if (!response.ok) throw new Error(data.detail || '提交失败');
-    return data;
+    }, '提交失败');
   }
 
   /**
@@ -95,15 +94,11 @@
    * @returns {Promise<Object>} 解析后的响应 JSON 数据。
    */
   export async function postFormData(url, formData) {
-    const response = await fetch(url, {
+    return requestJson(url, {
       method: 'POST',
       headers: {'X-CSRFToken': csrf},
       body: formData,
-    });
-    const data = await response.json();
-    if (handleSessionExpired(response, data)) throw new Error(data.detail || '登录已超时');
-    if (!response.ok) throw new Error(data.detail || '提交失败');
-    return data;
+    }, '提交失败');
   }
 
   /**
@@ -112,10 +107,11 @@
    * @returns {Promise<Array<Object>>} 选项结果数组。
    */
   export async function option(kind) {
-    const response = await fetch(`/api/options/?kind=${encodeURIComponent(kind)}`);
-    const data = await response.json();
-    if (handleSessionExpired(response, data)) throw new Error(data.detail || '登录已超时');
-    if (!response.ok) throw new Error(data.detail || '选项加载失败');
+    const data = await requestJson(
+      `/api/options/?kind=${encodeURIComponent(kind)}`,
+      undefined,
+      '选项加载失败',
+    );
     return data.results;
   }
 
@@ -135,11 +131,18 @@
    * @param {string} url - 请求地址。
    * @returns {Promise<Object>} 解析后的响应 JSON 数据。
    */
-  export async function getJson(url) {
-    const response = await fetch(url, {headers: {'X-CSRFToken': csrf}});
+  export async function getJson(url, init = {}) {
+    return requestJson(url, {
+      ...init,
+      headers: {'X-CSRFToken': csrf, ...(init.headers || {})},
+    }, '加载失败');
+  }
+
+  async function requestJson(url, init, failureMessage) {
+    const response = await fetch(url, init);
     const data = await response.json();
     if (handleSessionExpired(response, data)) throw new Error(data.detail || '登录已超时');
-    if (!response.ok) throw new Error(data.detail || '加载失败');
+    if (!response.ok) throw new Error(data.detail || failureMessage);
     return data;
   }
 
@@ -149,9 +152,7 @@
    * @returns {string} 转义后的 HTML 安全文本。
    */
   export function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    })[char]);
+    return String(value ?? '').replace(/[&<>"']/g, (char) => HTML_ESCAPE_MAP[char]);
   }
 
   let cellTooltip = null;

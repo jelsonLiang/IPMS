@@ -3,7 +3,7 @@
  * 同时处理主题、语言、侧栏折叠、嵌入页通信以及基于主机时间的顶栏时钟校准。
  */
 
-import {toast, handleSessionExpired, postJson} from './core-utils.js';
+import {toast, getJson, postJson} from './core-utils.js';
 import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
 
   window.toggleUserMenu = function () {
@@ -598,10 +598,7 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
      */
     const sync = async () => {
       try {
-        const response = await fetch('/api/system/time/', {headers: {'Accept': 'application/json'}});
-        const data = await response.json();
-        if (handleSessionExpired(response, data)) return;
-        if (!response.ok) return;
+        const data = await getJson('/api/system/time/');
         if (typeof data.epoch_ms === 'number') {
           offsetMs = data.epoch_ms - Date.now();
           if (data.timezone && data.timezone !== hostTz) {

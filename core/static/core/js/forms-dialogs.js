@@ -1196,6 +1196,24 @@ import {toast, postJson, postFormData, getJson, option, escapeHtml, selectOption
   }
 
   /**
+   * 展开销售订单内的新增客户区域，并按识别到的客户资料整体回填字段。
+   * @param {HTMLElement} panel - 新增客户区域面板元素。
+   * @param {Object} profile - 识别出的客户资料字段映射。
+   * @returns {void} 无返回值。
+   */
+  function fillCustomerQuickAdd(panel, profile) {
+    if (!panel || !profile) return;
+    panel.querySelectorAll('input, textarea').forEach((field) => { field.value = ''; });
+    panel._regionApi?.reset();
+    fillDialogFields(profile, panel);
+    panel.querySelectorAll('[data-region-select] .ps-search').forEach((input) => {
+      input.disabled = false;
+    });
+    panel.hidden = false;
+    panel.querySelector('[name="customer_name"]')?.focus();
+  }
+
+  /**
    * 根据字段标签生成可添加明细行的明细表格 HTML。
    * @param {Object[]} fields - 明细字段数组，每项包含 label。
    * @returns {string} 明细表格的 HTML 字符串。
@@ -2242,30 +2260,223 @@ import {toast, postJson, postFormData, getJson, option, escapeHtml, selectOption
           <p class="form-extract-hint">临时预览，关闭后不可恢复；悬停查看，点击在浏览器中打开。</p>
           <div class="form-extract-status" data-form-extract-status></div>
           <button type="button" class="primary-button compact form-extract-button" data-form-extract-run>识别并填充</button>
+          <div class="form-extract-result" data-form-extract-result hidden></div>
         </div>
       </div>
     `;
   }
 
-  function collectFieldSchema(root, detail) {
-    const selector = detail
-      ? '#formDialog .detail-body[data-template] [name]'
-      : '#formDialog .form-extract-left [name]';
+  const CUSTOMER_PROFILE_LABELS = {
+    customer_name: '客户名称',
+    customer_person: '联系人',
+    number: '联系电话',
+    address_province: '省',
+    address_city: '市',
+    address_district: '区/县',
+    address_details: '详细地址',
+  };
+
+  function extractFieldLabelKey(field) {
+    return field?.kind && field.name ? field.name.replace(/_id$/, '_name') : '';
+  }
+
+  function extractFieldDisplay(record, field) {
+    const raw = record[field.name];
+    const hasRaw = raw !== undefined && raw !== null && String(raw).trim() !== '';
+    if (!field.kind) return hasRaw ? String(raw) : '';
+    const labelKey = extractFieldLabelKey(field);
+    const display = record[labelKey] || record[`${field.name}_name`] || (hasRaw ? String(raw) : '');
+    if (!hasRaw) return display ? `${display}（未匹配）` : '（未匹配）';
+    return display || String(raw);
+  }
+
+  function renderExtractResult(dialog, result, mainFields, detailFields) {
+    const host = dialog.querySelector('[data-form-extract-result]');
+    if (!host) return;
+    if (!result) {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    const main = result.main && typeof result.main === 'object' ? result.main : {};
+    const mainRows = [];
+    const knownKeys = new Set();
+    (mainFields || []).forEach((field) => {
+      knownKeys.add(field.name);
+      const labelKey = extractFieldLabelKey(field);
+      if (labelKey) {
+        knownKeys.add(labelKey);
+        knownKeys.add(`${field.name}_name`);
+      }
+      const provided = Object.prototype.hasOwnProperty.call(main, field.name)
+        || (labelKey && Object.prototype.hasOwnProperty.call(main, labelKey));
+      if (!provided) return;
+      mainRows.push({
+        label: field.label || field.name,
+        value: extractFieldDisplay(main, field),
+        warning: Boolean(field.kind) && !String(main[field.name] ?? '').trim(),
+      });
+    });
+    Object.entries(main).forEach(([name, value]) => {
+      if (knownKeys.has(name) || name === 'details') return;
+      const text = value === undefined || value === null ? '' : String(value).trim();
+      if (text) mainRows.push({label: name, value: text, warning: false});
+    });
+    const details = Array.isArray(result.details) ? result.details : [];
+    const detailRows = details.map((detail, index) => {
+      if (!detail || typeof detail !== 'object') return '';
+      const cells = [];
+      (detailFields || []).forEach((field) => {
+        const labelKey = extractFieldLabelKey(field);
+        const provided = Object.prototype.hasOwnProperty.call(detail, field.name)
+          || (labelKey && Object.prototype.hasOwnProperty.call(detail, labelKey));
+        if (!provided) return;
+        const value = extractFieldDisplay(detail, field);
+        if (!value) return;
+        cells.push({
+          label: field.label || field.name,
+          value,
+          warning: Boolean(field.kind) && !String(detail[field.name] ?? '').trim(),
+        });
+      });
+      if (!cells.length) return '';
+      return `<div class="form-extract-detail-row"><span class="form-extract-detail-index">明细 ${index + 1}</span>`
+        + cells.map((cell) => `<span class="${cell.warning ? 'is-warning' : ''}">${escapeHtml(cell.label)}：${escapeHtml(cell.value)}</span>`).join('')
+        + '</div>';
+    }).filter(Boolean);
+    const profile = result.customer_profile && typeof result.customer_profile === 'object'
+      ? result.customer_profile : null;
+    const profileRows = profile
+      ? Object.keys(CUSTOMER_PROFILE_LABELS).map((key) => ({
+          label: CUSTOMER_PROFILE_LABELS[key],
+          value: String(profile[key] ?? '').trim() || '—',
+        }))
+      : [];
+    const notes = [result.notice, ...(Array.isArray(result.warnings) ? result.warnings : [])].filter(Boolean);
+    const jsonText = JSON.stringify(result, null, 2);
+    const mainHtml = mainRows.length
+      ? `<div class="form-extract-section"><div class="form-extract-section-title">主表字段</div>`
+        + mainRows.map((row) => `<div class="form-extract-kv${row.warning ? ' is-warning' : ''}"><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></div>`).join('')
+        + '</div>'
+      : '';
+    const detailHtml = detailRows.length
+      ? `<div class="form-extract-section"><div class="form-extract-section-title">明细（${detailRows.length} 行）</div><div class="form-extract-detail-list">${detailRows.join('')}</div></div>`
+      : '';
+    const profileHtml = profileRows.length
+      ? `<div class="form-extract-section"><div class="form-extract-section-title">新增客户资料</div>`
+        + profileRows.map((row) => `<div class="form-extract-kv"><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></div>`).join('')
+        + '</div>'
+      : '';
+    const notesHtml = notes.length
+      ? `<div class="form-extract-section"><div class="form-extract-section-title">提示信息</div>`
+        + notes.map((note) => `<div class="form-extract-warning">${escapeHtml(note)}</div>`).join('')
+        + '</div>'
+      : '';
+    host.innerHTML = `
+      <div class="form-extract-result-head">
+        <span class="form-extract-section-title">识别结果</span>
+        <button type="button" class="secondary-button compact" data-form-extract-copy>复制 JSON</button>
+      </div>
+      ${mainHtml}${detailHtml}${profileHtml}${notesHtml}
+      <details class="form-extract-json"><summary>查看 JSON</summary><pre>${escapeHtml(jsonText)}</pre></details>
+    `;
+    host.hidden = false;
+    host.querySelector('[data-form-extract-copy]')?.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(jsonText);
+        } else {
+          const area = document.createElement('textarea');
+          area.value = jsonText;
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+        }
+        toast('已复制 JSON');
+      } catch (error) {
+        toast('复制失败，请手动查看 JSON', 'error');
+      }
+    });
+  }
+
+  function fieldLabel(element, fallback) {
+    const label = element?.closest('label');
+    if (!label) return fallback;
+    const textNode = Array.from(label.childNodes)
+      .find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    const text = (textNode?.textContent || '').replace(/\s+/g, ' ').trim();
+    return text ? text.slice(0, 40) : fallback;
+  }
+
+  function selectOptionsOf(field) {
+    if (field.tagName !== 'SELECT') return [];
+    return Array.from(field.querySelectorAll('option')).map((option) => ({
+      value: option.value, label: option.textContent.trim(),
+    })).filter((option) => option.value);
+  }
+
+  function pagedSelectSchema(host, label) {
+    return {
+      name: host.dataset.name,
+      label: label || host.dataset.placeholder || host.dataset.name,
+      type: 'text',
+      options: [],
+      required: host.dataset.required === 'true',
+      kind: host.dataset.kind || '',
+    };
+  }
+
+  function collectDetailTemplateSchema(host) {
+    const holder = document.createElement('div');
+    holder.innerHTML = host.dataset.template || '';
+    const head = host.closest('.detail-table')?.querySelector('.detail-head');
+    const labels = head ? Array.from(head.children).map((cell) => cell.textContent.trim()) : [];
     const result = [];
-    root.querySelectorAll(selector).forEach((field) => {
+    Array.from(holder.children).forEach((child, index) => {
+      const columnLabel = labels[index] || '';
+      const paged = child.matches('[data-paged-select][data-name]')
+        ? child
+        : child.querySelector('[data-paged-select][data-name]');
+      if (paged) {
+        result.push(pagedSelectSchema(paged, columnLabel));
+        return;
+      }
+      const fields = child.matches('[name]') ? [child] : Array.from(child.querySelectorAll('[name]'));
+      fields.forEach((field) => {
+        if (field.type === 'file' || field.name === 'details') return;
+        result.push({
+          name: field.name,
+          label: fieldLabel(field, columnLabel || field.name),
+          type: field.type || 'text',
+          options: selectOptionsOf(field),
+          required: Boolean(field.required || field.dataset.required === 'true'),
+        });
+      });
+    });
+    return result;
+  }
+
+  function collectFieldSchema(root, detail) {
+    const result = [];
+    if (detail) {
+      const host = root.querySelector('.detail-body[data-template]');
+      return host ? collectDetailTemplateSchema(host) : result;
+    }
+    const left = root.querySelector('.form-extract-left') || root;
+    left.querySelectorAll('[data-paged-select][data-name]').forEach((host) => {
+      if (host.closest('[data-quick-add-panel]') || host.closest('.detail-table')) return;
+      result.push(pagedSelectSchema(host, fieldLabel(host, host.dataset.placeholder || host.dataset.name)));
+    });
+    left.querySelectorAll('[name]').forEach((field) => {
       if (field.type === 'file' || field.name === 'details') return;
-      if (field.closest('[data-quick-add-panel]')) return;
-      const label = field.closest('label')?.textContent.trim().replace(/\s+/g, ' ').slice(0, 40) || field.name;
-      const options = field.tagName === 'SELECT'
-        ? Array.from(field.querySelectorAll('option')).map((option) => ({
-            value: option.value, label: option.textContent.trim(),
-          })).filter((option) => option.value)
-        : [];
+      if (field.closest('[data-quick-add-panel]') || field.closest('[data-paged-select]')) return;
+      if (field.closest('.detail-table')) return;
       result.push({
         name: field.name,
-        label,
+        label: fieldLabel(field, field.name),
         type: field.type || 'text',
-        options,
+        options: selectOptionsOf(field),
         required: Boolean(field.required || field.dataset.required === 'true'),
       });
     });
@@ -2479,6 +2690,7 @@ import {toast, postJson, postFormData, getJson, option, escapeHtml, selectOption
       files.forEach((file) => formData.append('files', file));
       status.textContent = '正在识别材料（扫描件需逐页 OCR，可能需要十几秒）…';
       status.className = 'form-extract-status working';
+      renderExtractResult(dialog, null);
       runButton.disabled = true;
       try {
         const result = await postFormData('/api/form/extract/', formData);
@@ -2499,10 +2711,20 @@ import {toast, postJson, postFormData, getJson, option, escapeHtml, selectOption
             });
           });
         }
-        const notice = result.notice ? `；${result.notice}` : '';
+        if (result.customer_profile && typeof result.customer_profile === 'object') {
+          fillCustomerQuickAdd(dialog.querySelector('[data-customer-quick-add-panel]'), result.customer_profile);
+        }
+        const warnings = Array.isArray(result.warnings) ? [...result.warnings] : [];
+        if (detailFields.length && !(result.details || []).length) {
+          warnings.unshift('未识别出产品明细，请检查材料内容或手动添加明细');
+        }
+        const extraNotes = [result.notice, ...warnings].filter(Boolean);
+        const notice = extraNotes.length ? `；${extraNotes.join('；')}` : '';
         status.textContent = `已填充 ${Object.keys(result.main || {}).length} 个字段，${(result.details || []).length} 行明细。${notice}`;
-        status.className = 'form-extract-status success';
+        status.className = warnings.length ? 'form-extract-status error' : 'form-extract-status success';
+        renderExtractResult(dialog, result, mainFields, detailFields);
       } catch (error) {
+        renderExtractResult(dialog, null);
         status.textContent = error.message || '识别失败';
         status.className = 'form-extract-status error';
       } finally {

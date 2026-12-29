@@ -149,5 +149,6 @@ def _parse_field_schema(raw):
             'type': str(item.get('type') or 'text'),
             'options': item.get('options') if isinstance(item.get('options'), list) else [],
             'required': bool(item.get('required')),
+            'kind': str(item.get('kind') or ''),
         })
     return result
