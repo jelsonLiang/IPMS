@@ -1,7 +1,20 @@
+/*
+ * 管理顶栏智能助手快捷入口：按可用宽度在可见区与“更多”菜单之间分配链接，并支持跨 iframe 同步助手排序。
+ */
+
+  /**
+   * 在当前窗口与父窗口中同步助手快捷入口的排序，便于多 Tab 外壳保持一致。
+   * @param {number[]} ids - 按目标顺序排列的助手 ID 列表。
+   * @returns {void} 无返回值。
+   */
   export function syncAssistantShortcutOrderAcrossFrames(ids) {
     window.syncAssistantShortcutOrder?.(ids);
     window.parent?.postMessage({type: 'ipms-assistant-order', ids}, window.location.origin);
   }
+  /**
+   * 初始化顶栏助手快捷入口，绑定展开菜单、外部点击关闭、跨窗口排序消息和窗口尺寸变化事件。
+   * @returns {void} 无返回值。
+   */
   export function initAssistantShortcuts() {
     const wrap = document.getElementById('assistantShortcuts');
     if (!wrap) return;
@@ -17,6 +30,10 @@
     }
     wrap.hidden = false;
 
+    /**
+     * 根据顶栏可用宽度重新分配可见与折叠的助手入口，并更新“更多助手”按钮文案。
+     * @returns {void} 无返回值。
+     */
     const normalize = () => {
       const ordered = [
         ...visible.querySelectorAll('.assistant-shortcut-link'),
@@ -104,6 +121,10 @@
       resizeTimer = setTimeout(normalize, 120);
     });
   }
+  /**
+   * 页面加载时读取助手管理配置中的排序，并广播到当前窗口与父窗口。
+   * @returns {void} 无返回值。
+   */
   export function syncAssistantOrderOnLoad() {
     const configElement = document.getElementById('assistantManagementConfig');
     if (!configElement) return;

@@ -1,3 +1,8 @@
+/*
+ * 多标签（Tab）外壳模块，负责 iframe 标签的创建、激活、关闭与按用户隔离的本地持久化。
+ * 同时处理主题、语言、侧栏折叠、嵌入页通信以及基于主机时间的顶栏时钟校准。
+ */
+
 import {toast, handleSessionExpired, postJson} from './core-utils.js';
 import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
 
@@ -54,6 +59,49 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
       toast(error.message, 'error');
     }
   };
+  window.submitSettingsDefaultLlm = async function () {
+    const form = document.getElementById('settingsDefaultLlmForm');
+    if (!form) return;
+    const data = Object.fromEntries(new FormData(form).entries());
+    try {
+      await postJson('/api/account/default-llm/', data);
+      toast(uiText('account.defaultLlm.saved'));
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  };
+
+  window.submitSettingsLanguage = async function () {
+    const form = document.getElementById('settingsLanguageForm');
+    if (!form) return;
+    const data = Object.fromEntries(new FormData(form).entries());
+    try {
+      await postJson('/api/account/language/', data);
+      const language = data.language;
+      try {
+        if (window.parent && window.parent !== window && window.parent.IPMS_applyLanguage) {
+          window.parent.IPMS_applyLanguage(language);
+        } else {
+          window.IPMS_applyLanguage(language);
+        }
+      } catch (e) {
+        window.IPMS_applyLanguage(language);
+      }
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  };
+
+  window.IPMS_applyLanguage = function (language, silent) {
+    document.documentElement.dataset.language = language;
+    document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN';
+    applyUiLanguage();
+    Array.from(window.frames || []).forEach((frame) => {
+      try { if (frame.IPMS_applyLanguage) frame.IPMS_applyLanguage(language, true); } catch (e) { /* cross-origin */ }
+    });
+    if (!silent) toast(uiText('language.saved'));
+  };
+
   window.IPMS_setDashboardView = function (view, dashboardId) {
     const url = new URL(window.location.href);
     url.searchParams.set('view', view || 'overview');
@@ -90,6 +138,11 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
   /* 侧栏折叠 */
   const sidebarCollapse = document.getElementById('sidebarCollapse');
   if (sidebarCollapse) {
+    /**
+     * 应用侧栏折叠状态，更新页面样式、无障碍属性、提示文本及本地存储。
+     * @param {boolean} collapsed - 是否折叠侧栏。
+     * @returns {void} 无返回值。
+     */
     const applyCollapsed = (collapsed) => {
       document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
       sidebarCollapse.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
@@ -126,6 +179,10 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
   const tabFrames = document.getElementById('tabFrames');
   const tabsBar = document.getElementById('tabsBar');
 
+  /**
+   * 从带 data-nav-href 的导航元素构建地址到标签文本和图标名的映射。
+   * @returns {Object} 以 href 为键的导航元数据映射。
+   */
   function navMetaMap() {
     const map = {};
     document.querySelectorAll('[data-nav-href]').forEach((element) => {
@@ -139,6 +196,11 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
     return map;
   }
 
+  /**
+   * 将页面地址解析为站内相对地址，并确保 iframe 请求带有 embed 参数。
+   * @param {string} url - 原始页面地址。
+   * @returns {string} 可供 iframe 使用的地址。
+   */
   function iframeSrc(url) {
     try {
       const target = new URL(url, location.origin);
@@ -185,6 +247,10 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
       activeUrl = '';
     }
 
+    /**
+     * 将当前标签列表与激活地址写入按用户隔离的本地存储。
+     * @returns {void} 无返回值。
+     */
     function persist() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(tabs));
@@ -192,6 +258,11 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
       } catch (e) { /* ignore */ }
     }
 
+    /**
+     * 根据完整地址或去掉查询参数后的路径查找标签标题与图标，找不到时按路径末段生成。
+     * @param {string} url - 标签地址。
+     * @returns {Object} 包含 label 与 icon 的标签元数据。
+     */
     function metaFor(url) {
       const plain = url.split('?')[0];
       if (NAV_MAP[url]) return NAV_MAP[url];
@@ -199,10 +270,19 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
       return {label: plain.split('/').filter(Boolean).pop() || '首页', icon: 'file'};
     }
 
+    /**
+     * 按 data-tab-url 查找已创建的标签 iframe。
+     * @param {string} url - 标签地址。
+     * @returns {HTMLIFrameElement|null} 对应的 iframe，未找到时返回 null。
+     */
     function frameFor(url) {
       return tabFrames.querySelector('iframe[data-tab-url="' + CSS.escape(url) + '"]');
     }
 
+    /**
+     * 重建标签栏 DOM，渲染图标、标题、关闭按钮并绑定点击、中键关闭和键盘关闭交互。
+     * @returns {void} 无返回值。
+     */
     function renderTabs() {
       tabsBar.innerHTML = '';
       tabs.forEach((tab) => {
@@ -232,6 +312,11 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
       });
     }
 
+    /**
+     * 确保标签拥有对应 iframe，必要时创建并绑定登录跳转和主题同步的加载处理。
+     * @param {Object} tab - 标签对象，至少包含 url 与 label。
+     * @returns {HTMLIFrameElement} 标签对应的 iframe 元素。
+     */
     function ensureFrame(tab) {
       let frame = frameFor(tab.url);
       if (!frame) {
@@ -271,6 +356,11 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
       return frame;
     }
 
+    /**
+     * 根据当前地址同步左侧导航项的高亮状态与 aria-current 属性。
+     * @param {string} url - 当前标签地址。
+     * @returns {void} 无返回值。
+     */
     function syncNavHighlight(url) {
       const plain = (url || '').split('?')[0];
       document.querySelectorAll('.nav-item').forEach((link) => {
@@ -282,6 +372,11 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
       });
     }
 
+    /**
+     * 激活指定标签，显示对应 iframe，更新标签栏、页面标题、面包屑并持久化状态。
+     * @param {string} url - 待激活标签的地址。
+     * @returns {void} 无返回值。
+     */
     function activateTab(url) {
       const tab = tabs.find((t) => t.url === url);
       if (!tab) return;
@@ -306,6 +401,11 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
       persist();
     }
 
+    /**
+     * 规范化地址后打开或复用标签，创建 iframe 并激活该标签。
+     * @param {string} rawUrl - 原始页面地址，为空时打开数据看板。
+     * @returns {void} 无返回值。
+     */
     function openTab(rawUrl) {
       let url = rawUrl || '/dashboard/';
       try {
@@ -323,6 +423,11 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
     }
     window.IPMS_openTab = openTab;
 
+    /**
+     * 关闭指定标签并移除 iframe，若关闭的是当前标签则激活相邻标签或回到看板。
+     * @param {string} url - 待关闭标签的地址。
+     * @returns {void} 无返回值。
+     */
     function closeTab(url) {
       const index = tabs.findIndex((t) => t.url === url);
       if (index === -1) return;
@@ -450,6 +555,11 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
     let offsetMs = 0;
     let hostTz = '';
     let formatter = null;
+    /**
+     * 创建中文日期时间格式化器，时区无效或构造失败时回退为本地时区格式。
+     * @param {string} tz - 主机时区标识。
+     * @returns {Intl.DateTimeFormat} 日期时间格式化器。
+     */
     const buildFormatter = (tz) => {
       try {
         return new Intl.DateTimeFormat('zh-CN', {
@@ -463,16 +573,29 @@ import {uiLanguage, uiText, applyUiLanguage, applyTheme} from './i18n-theme.js';
         });
       }
     };
+    /**
+     * 按客户端时间与主机时间偏移量刷新顶栏主机时钟文本。
+     * @returns {void} 无返回值。
+     */
     const render = () => {
       const hostNow = new Date(Date.now() + offsetMs);
       if (formatter) {
         clockEl.textContent = formatter.format(hostNow).replace(/\//g, '-');
       } else {
+        /**
+         * 将数字补零为两位字符串，用于时钟字段拼接。
+         * @param {number} n - 需要补零的数字。
+         * @returns {string} 两位数字字符串。
+         */
         const p = (n) => String(n).padStart(2, '0');
         clockEl.textContent = hostNow.getFullYear() + '-' + p(hostNow.getMonth() + 1) + '-' + p(hostNow.getDate())
           + ' ' + p(hostNow.getHours()) + ':' + p(hostNow.getMinutes()) + ':' + p(hostNow.getSeconds());
       }
     };
+    /**
+     * 请求系统时间接口，处理会话过期并更新时钟偏移与时区后重新渲染。
+     * @returns {void} 无返回值。
+     */
     const sync = async () => {
       try {
         const response = await fetch('/api/system/time/', {headers: {'Accept': 'application/json'}});

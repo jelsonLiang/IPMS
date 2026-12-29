@@ -1,3 +1,5 @@
+"""配置数据看板页面和接口路由。"""
+
 from django.urls import path
 
 from . import views

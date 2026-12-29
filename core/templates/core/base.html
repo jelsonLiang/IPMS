@@ -8,11 +8,12 @@
   <title>{% block title %}创新产品管理平台{% endblock %}</title>
   <meta name="theme-color" content="#2f6bff">
   {% load static %}
+  {% load core_extras %}
   <link rel="icon" type="image/svg+xml" href="{% static 'core/icons/favicon.svg' %}">
   <link rel="alternate icon" href="{% static 'core/icons/favicon.ico' %}" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" sizes="180x180" href="{% static 'core/icons/apple-touch-icon.png' %}">
   <link rel="manifest" href="{% static 'core/manifest.json' %}">
-  <link rel="stylesheet" href="{% static 'core/app.css' %}">
+  <link rel="stylesheet" href="{% static_v 'core/app.css' %}">
 </head>
 <body{% if not request.GET.embed %} class="shell-page"{% endif %}>
   {% include "core/icons.html" %}
@@ -87,9 +88,8 @@
         </button>
         <div class="user-menu" id="userMenu" hidden>
           {% if request.user.is_authenticated %}
-          <a class="user-menu-item" href="{% url 'account-profile' %}" data-nav-href><span class="user-menu-icon"><svg class="icon" aria-hidden="true"><use href="#i-idcard"></use></svg></span><span data-i18n="account.profile">用户信息</span></a>
-          <a class="user-menu-item" href="{% url 'account-password' %}" data-nav-href><span class="user-menu-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span><span data-i18n="account.password">密码修改</span></a>
-          <button class="user-menu-item" type="button" onclick="openLanguageDialog()"><span class="user-menu-icon"><svg class="icon" aria-hidden="true"><use href="#i-language"></use></svg></span><span data-i18n="account.language">语言</span></button>
+          <a class="user-menu-item" href="{% url 'account-settings' %}" data-nav-href><span class="user-menu-icon"><svg class="icon" aria-hidden="true"><use href="#i-idcard"></use></svg></span><span data-i18n="account.settings">用户设置</span></a>
+          <div class="user-menu-divider"></div>
           <a class="user-menu-item" href="{% url 'account-about' %}" data-nav-href><span class="user-menu-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg></span><span data-i18n="account.about">关于</span></a>
           <a class="user-menu-item" href="{% url 'account-help' %}" data-nav-href><span class="user-menu-icon"><svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg></span><span data-i18n="account.help">帮助</span></a>
           <div class="user-menu-divider"></div>
@@ -142,8 +142,8 @@
     </form>
     <div class="toast-stack modal-toast-stack" id="modalToastStack" aria-live="polite"></div>
   </dialog>
-  <script src="{% static 'core/vendor/Sortable.min.js' %}"></script>
-  <script type="module" src="{% static 'core/app.js' %}"></script>
+  <script src="{% static_v 'core/vendor/Sortable.min.js' %}"></script>
+  <script type="module" src="{% static_v 'core/app.js' %}"></script>
   <script>
     function toggleAssistant() {
       if (window.IPMSAssistant && typeof window.IPMSAssistant.toggle === 'function') {

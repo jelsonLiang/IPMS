@@ -1,11 +1,4 @@
-"""
-WSGI config for IPMS project.
-
-It exposes the WSGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/5.2/howto/deployment/wsgi/
-"""
+"""IPMS 项目的 WSGI 部署入口，设置 Django 配置模块并暴露 application 对象。"""
 
 import os
 

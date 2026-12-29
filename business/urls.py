@@ -1,3 +1,5 @@
+"""将 business 应用的产品、供应商、合同、生产、入库、出库、销售、库存、仓库页面及 JSON API 路径映射到对应视图函数。"""
+
 from django.urls import path
 
 from . import views
@@ -9,6 +11,7 @@ urlpatterns = [
     path('production/', views.production, name='production'),
     path('inbound/', views.inbound, name='inbound'),
     path('outbound/', views.outbound, name='outbound'),
+    path('customers/', views.customers, name='customers'),
     path('sales/', views.sales, name='sales'),
     path('inventory/', views.inventory, name='inventory'),
     path('warehouses/', views.warehouses, name='warehouses'),
@@ -19,6 +22,12 @@ urlpatterns = [
     path('api/list-columns/', views.api_list_columns, name='api-list-columns'),
     path('api/options/products/', views.api_product_options, name='api-product-options'),
     path('api/options/suppliers/', views.api_supplier_options, name='api-supplier-options'),
+    path('api/options/contracts/', views.api_contract_options, name='api-contract-options'),
+    path('api/options/production/', views.api_production_options, name='api-production-options'),
+    path('api/options/warehouses/', views.api_warehouses_options, name='api-warehouses-options'),
+    path('api/options/customers/', views.api_customer_options, name='api-customer-options'),
+    path('api/options/regions/', views.api_region_options, name='api-region-options'),
+    path('api/options/sales/', views.api_sales_options, name='api-sales-options'),
     path('api/contracts/<str:contract_id>/details/', views.api_contract_details, name='api-contract-details'),
     path('api/contracts/save/', views.save_contract, name='save-contract'),
     path('api/business/delete/', views.delete_business_rows, name='delete-business-rows'),

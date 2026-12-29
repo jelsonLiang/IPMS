@@ -1,3 +1,5 @@
+"""测试智能助手的增删改查、排序、权限隔离、API 凭据校验以及 SQLBot 配置与问数功能。"""
+
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.test import TestCase

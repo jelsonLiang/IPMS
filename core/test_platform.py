@@ -1,3 +1,5 @@
+"""测试平台基础页面的游客访问与登录访问控制在内的冒烟场景。"""
+
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.test import TestCase

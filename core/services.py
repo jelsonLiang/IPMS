@@ -1,3 +1,5 @@
+"""聚合重导出 core 各子模块的公共工具函数与常量，作为统一的内部服务调用入口。"""
+
 from .audit import (
     ACTION_LABELS, SYSTEM_OBJECT_TYPES, _action_label, _audit, _audit_failure,
     _client_ip, _resolve_category, _role_snapshot, audit_write_failure,

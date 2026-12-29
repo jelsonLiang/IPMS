@@ -1,3 +1,5 @@
+"""实现数据看板页面、统计接口和看板布局保存读取视图。"""
+
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -17,6 +19,14 @@ from core.services import _audit, _json_body, base_context, safe_business_row, s
 
 
 def dashboard(request):
+    """汇总业务统计与 SQLBot 仪表盘信息并渲染数据看板首页。
+
+    Args:
+        request: 当前 HTTP 请求，包含看板视图与仪表盘选择参数。
+
+    Returns:
+        HttpResponse: 数据看板页面。
+    """
     context = base_context(request, 'dashboard')
     if not request.user.is_authenticated and not request.session.get('guest_visit_logged'):
         _audit(request, 'guest_visit', 'auth', '', {},
@@ -116,6 +126,14 @@ def dashboard(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def api_dashboard(request):
+    """以 JSON 返回销售、出入库、库存、产品和合同等看板统计数据。
+
+    Args:
+        request: 当前已认证请求。
+
+    Returns:
+        JsonResponse: 看板统计结果，查询失败时返回错误详情。
+    """
     try:
         return JsonResponse({
             'sales': business_rows(
@@ -159,6 +177,14 @@ def api_dashboard(request):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def dashboard_template(request):
+    """读取或保存当前用户的自定义看板布局。
+
+    Args:
+        request: 当前 HTTP 请求，POST 时包含模板名称与布局数据。
+
+    Returns:
+        JsonResponse: 保存成功返回模板编号，GET 返回布局数据。
+    """
     if request.method == 'POST':
         data = _json_body(request)
         template, _ = DashboardTemplate.objects.update_or_create(

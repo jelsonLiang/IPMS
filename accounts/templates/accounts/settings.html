@@ -1,0 +1,83 @@
+{% extends "core/base.html" %}
+{% block title %}{{ title }} - 创新产品管理平台{% endblock %}
+{% block breadcrumb %}{{ title }}{% endblock %}
+{% block tab_title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="page-panel">
+  <header class="page-heading">
+    <div><p data-i18n="account.center">账户中心</p><h1 data-i18n="account.settings">用户设置</h1></div>
+  </header>
+
+  <div class="settings-section">
+    <h2 class="settings-section-title" data-i18n="account.profile">用户信息</h2>
+    <div class="account-card">
+      <div class="account-hero">
+        <span class="account-avatar">{{ account_username|slice:':1'|upper }}</span>
+        <div><h2>{{ account_name }}</h2><p>@{{ account_username }} · {{ account_role }}</p></div>
+      </div>
+      <div class="account-info-grid">
+        <div class="account-info-item"><span data-i18n="account.field.username">登录账号</span><strong>{{ account_username }}</strong></div>
+        <div class="account-info-item"><span data-i18n="account.field.name">姓名</span><strong>{{ account_name }}</strong></div>
+        <div class="account-info-item"><span data-i18n="account.field.role">角色</span><strong>{{ account_role }}</strong></div>
+        <div class="account-info-item"><span data-i18n="account.field.email">邮箱</span><strong>{{ account_email }}</strong></div>
+        <div class="account-info-item"><span data-i18n="account.field.status">账号状态</span><strong>{{ account_status }}</strong></div>
+        <div class="account-info-item"><span data-i18n="account.field.joined">创建时间</span><strong>{{ account_joined }}</strong></div>
+        <div class="account-info-item"><span data-i18n="account.field.lastLogin">最后登录</span><strong>{{ account_last_login }}</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <h2 class="settings-section-title" data-i18n="account.defaultLlm">默认大模型</h2>
+    <div class="account-card">
+      <form id="settingsDefaultLlmForm" class="account-form" onsubmit="event.preventDefault(); submitSettingsDefaultLlm()">
+        <label><span data-i18n="account.defaultLlm.label">AI 对话默认调用</span>
+          <select name="assistant_id">
+            <option value="" {% if not current_default_llm %}selected{% endif %} data-i18n="account.defaultLlm.none">不设置（使用系统默认）</option>
+            {% for assistant_id, assistant_name in llm_choices %}
+            <option value="{{ assistant_id }}" {% if assistant_id == current_default_llm %}selected{% endif %}>{{ assistant_name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="account-form-actions">
+          <button class="primary-button compact" type="submit" data-i18n="common.save">保存</button>
+        </div>
+        <p class="account-tip" data-i18n="account.defaultLlm.tip">设置后，主对话面板将优先调用该大模型；未设置或该模型不可用时，将使用系统默认助手。独立的 SQLBot 问数功能不受影响。</p>
+      </form>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <h2 class="settings-section-title" data-i18n="account.password">密码修改</h2>
+    <div class="account-card">
+      <form id="changePasswordForm" class="account-form" onsubmit="event.preventDefault(); submitChangePassword()">
+        <label><span data-i18n="account.password.current">当前密码</span><input name="current_password" type="password" autocomplete="current-password" required></label>
+        <label><span data-i18n="account.password.new">新密码</span><input name="new_password" type="password" autocomplete="new-password" required></label>
+        <label><span data-i18n="account.password.confirm">确认新密码</span><input name="confirm_password" type="password" autocomplete="new-password" required></label>
+        <div class="account-form-actions">
+          <button class="primary-button compact" type="submit" data-i18n="account.password.submit">保存新密码</button>
+        </div>
+        <p class="account-tip" data-i18n="account.password.tip">密码需满足平台安全策略：长度不少于 8 位，避免与用户名过于相似或连续使用弱口令。修改成功后当前登录状态会保持。</p>
+      </form>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <h2 class="settings-section-title" data-i18n="account.language">语言</h2>
+    <div class="account-card">
+      <form id="settingsLanguageForm" class="account-form" onsubmit="event.preventDefault(); submitSettingsLanguage()">
+        <label><span data-i18n="language.label">界面语言</span>
+          <select name="language">
+            {% for code, label in language_choices %}
+            <option value="{{ code }}" {% if code == current_language %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="account-form-actions">
+          <button class="primary-button compact" type="submit" data-i18n="common.save">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

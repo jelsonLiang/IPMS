@@ -33,6 +33,7 @@
       </div>
       {% if config.can_edit %}
       <div class="assistant-card-actions">
+        {% if config.assistant_type == 'llm' %}<button class="row-action" type="button" data-assistant-chat="{{ config.id }}" data-assistant-name="{{ config.name|escape }}">对话</button>{% endif %}
         <button class="row-action" type="button" data-assistant-edit="{{ config.id }}">编辑</button>
         <button class="row-action danger-button" type="button" data-assistant-delete="{{ config.id }}" data-assistant-name="{{ config.name|escape }}">删除</button>
       </div>

@@ -1,3 +1,5 @@
+"""构建页面框架渲染上下文，按用户角色裁剪导航菜单，并补充界面语言与智能助手快捷入口。"""
+
 from accounts.models import UserProfile
 from assistant.context import assistant_shortcut_context
 from .authz import _user_scope, role_code_for
@@ -5,6 +7,14 @@ from .constants import NAV_GROUPS, NAV_ITEMS, UI_LANGUAGE_CHOICES, UI_LANGUAGE_L
 
 
 def _ui_language(request):
+    """解析当前界面语言，优先取会话设置，其次取用户配置，缺省为简体中文。
+
+    Args:
+        request: 当前 HTTP 请求对象。
+
+    Returns:
+        str: zh-hans 或 en 语言编码。
+    """
     language = request.session.get('ui_language') or ''
     if not language and request.user.is_authenticated:
         try:
@@ -17,6 +27,15 @@ def _ui_language(request):
 
 
 def base_context(request, active):
+    """生成页面模板上下文，包含按角色裁剪后的导航菜单、权限标志与语言选项。
+
+    Args:
+        request: 当前 HTTP 请求对象。
+        active (str): 当前激活的导航项标识。
+
+    Returns:
+        dict: 供模板渲染的上下文字典。
+    """
     role_name = '游客'
     role_code = 'guest'
     can_manage = False

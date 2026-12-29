@@ -1,3 +1,5 @@
+"""配置智能助手管理、连接测试及 SQLBot 相关接口路由。"""
+
 from django.urls import path
 
 from . import views
@@ -19,5 +21,6 @@ urlpatterns = [
     path('api/assistants/<int:assistant_id>/sqlbot/datasources/', views.sqlbot_datasources, name='sqlbot-datasources'),
     path('api/assistants/<int:assistant_id>/sqlbot/dashboards/', views.sqlbot_dashboards, name='sqlbot-dashboards'),
     path('api/assistants/<int:assistant_id>/sqlbot/ask/', views.sqlbot_ask, name='sqlbot-ask'),
+    path('api/assistants/<int:assistant_id>/llm/ask/', views.llm_ask, name='llm-ask'),
     path('api/assistants/<int:assistant_id>/toggle/', views.toggle_assistant, name='toggle-assistant'),
 ]

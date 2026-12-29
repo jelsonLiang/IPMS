@@ -1,3 +1,5 @@
+"""测试用户管理的角色权限矩阵与空闲超时自动登出行为。"""
+
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.test import TestCase

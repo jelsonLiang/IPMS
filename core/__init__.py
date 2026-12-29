@@ -1,1 +1,1 @@
-"""IPMS (Integrated Product Management System)."""
+"""IPMS（集成产品管理系统）的核心应用包，标识 core 模块归属并提供 Django 应用入口。"""

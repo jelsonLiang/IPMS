@@ -1,4 +1,4 @@
-{% extends "core/base.html" %}
+{% extends base_template|default:"core/base.html" %}
 {% load core_extras %}
 {% block title %}{{ title }} - 创新产品管理平台{% endblock %}
 {% block breadcrumb %}{{ title }}{% endblock %}
@@ -8,19 +8,20 @@
   <header class="page-heading">
     <div><p>业务管理</p><h1>{{ title }}</h1></div>
     <div class="page-actions">
-      {% if can_delete %}<button class="secondary-button" type="button" onclick="openDeleteDialog('{{ delete_kind }}')"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>删除选中</button>{% endif %}
+      {% if can_delete %}<button class="secondary-button" id="deleteSelectedBtn" type="button" onclick="openDeleteDialog('{{ delete_kind }}')"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>删除选中<span class="delete-count" hidden></span></button>{% endif %}
       <button class="secondary-button" type="button" onclick="exportVisibleRows()"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>导出</button>
       {% if can_manage %}{% if is_contract %}<button class="primary-button compact" type="button" onclick="openContractForm()"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新增合同</button>{% else %}<button class="primary-button compact" type="button" onclick="openSimpleCreate('{{ title }}')"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新增</button>{% endif %}{% endif %}
     </div>
   </header>
-  <div id="listToolbar" class="list-toolbar" data-page-key="{{ page_key }}" data-all-columns="{{ all_columns_json }}" data-filter-options="{{ filter_options_json }}" data-pagination="{{ pagination_json }}" data-q="{{ query_state.q }}" data-filter="{{ query_state.filter }}" data-date-from="{{ query_state.date_from }}" data-date-to="{{ query_state.date_to }}" data-visible-columns="{{ visible_column_keys }}" data-fixed-columns="{{ fixed_column_keys }}" data-column-widths="{{ column_widths_json }}" data-column-width-locked="{{ column_width_locked|yesno:'true,false' }}"></div>
+  <div id="listToolbar" class="list-toolbar" data-page-key="{{ page_key }}" data-all-columns="{{ all_columns_json }}" data-filter-options="{{ filter_options_json }}" data-pagination="{{ pagination_json }}" data-q="{{ query_state.q }}" data-filter="{{ query_state.filter }}" data-date-from="{{ query_state.date_from }}" data-date-to="{{ query_state.date_to }}" data-visible-columns="{{ visible_column_keys }}" data-fixed-columns="{{ fixed_column_keys }}" data-column-widths="{{ column_widths_json }}" data-column-width-locked="{{ column_width_locked|yesno:'true,false' }}" data-default-sort-key="{{ default_sort_key }}" data-default-sort-order="{{ default_sort_order }}"></div>
+  {% block list_table %}
   <div class="table-wrap">
     <table class="list-table {% if title == '产品管理' %}product-table{% endif %}">
-      <thead><tr><th data-column-key="__select"><input type="checkbox" onchange="toggleSelectAll(this.checked)" aria-label="全选"><span class="column-resizer" title="拖动调整列宽"></span></th>{% for key,label in columns %}<th data-column-key="{{ key }}" {% if title == '产品管理' and key == 'is_on_the_shelf' or title == '合同管理' and key == 'is_active' %}class="frozen-status"{% endif %}><span class="column-label" data-sort-key="{{ key }}" role="button" tabindex="0" title="点击排序">{{ label }}<span class="sort-indicator" aria-hidden="true"></span></span>{% if title == '产品管理' and key == 'is_on_the_shelf' or title == '合同管理' and key == 'is_active' %}{% else %}<span class="column-resizer" title="拖动调整列宽"></span>{% endif %}</th>{% endfor %}<th data-column-key="__action" class="actions-column {% if title == '产品管理' or title == '合同管理' %}frozen-action{% endif %}"><span class="column-heading">操作</span>{% if title == '产品管理' or title == '合同管理' %}{% else %}<span class="column-resizer" title="拖动调整列宽"></span>{% endif %}</th></tr></thead>
+      <thead><tr><th data-column-key="__select"><input type="checkbox" class="select-all" onchange="toggleSelectAll(this.checked)" aria-label="全选"><span class="column-resizer" title="拖动调整列宽"></span></th>{% for key,label in columns %}<th data-column-key="{{ key }}" {% if title == '产品管理' and key == 'is_on_the_shelf' or title == '合同管理' and key == 'is_active' %}class="frozen-status"{% endif %}><span class="column-label" data-sort-key="{{ key }}" role="button" tabindex="0" title="点击排序">{{ label }}<span class="sort-indicator" aria-hidden="true"></span></span>{% if title == '产品管理' and key == 'is_on_the_shelf' or title == '合同管理' and key == 'is_active' %}{% else %}<span class="column-resizer" title="拖动调整列宽"></span>{% endif %}</th>{% endfor %}<th data-column-key="__action" class="actions-column {% if title == '产品管理' or title == '合同管理' %}frozen-action{% endif %}"><span class="column-heading">操作</span>{% if title == '产品管理' or title == '合同管理' %}{% else %}<span class="column-resizer" title="拖动调整列宽"></span>{% endif %}</th></tr></thead>
       <tbody>
         {% for row in rows %}
         <tr>
-          <td><input type="checkbox" class="row-select" data-id="{{ row|get_item:id_key }}"></td>
+          <td class="select-column"><input type="checkbox" class="row-select" data-id="{{ row|get_item:id_key }}"></td>
           {% for key,label in columns %}
           <td {% if title == '产品管理' and key == 'is_on_the_shelf' or title == '合同管理' and key == 'is_active' %}class="frozen-status"{% endif %}>
             {% if key == 'is_on_the_shelf' or key == 'is_active' %}
@@ -48,5 +49,6 @@
       </tbody>
     </table>
   </div>
+  {% endblock %}
 </section>
 {% endblock %}

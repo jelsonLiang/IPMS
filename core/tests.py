@@ -1,1 +1,1 @@
-"""Core tests are split into test_*.py modules."""
+"""占位说明文件：core 应用的测试已拆分到各 test_*.py 模块中。"""

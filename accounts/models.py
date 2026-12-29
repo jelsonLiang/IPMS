@@ -1,21 +1,31 @@
+"""定义角色、用户资料与审计日志模型，存储账号权限和审计信息。"""
+
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
 class Role(models.Model):
+    """系统角色模型，记录角色编码、名称和描述。"""
     code = models.CharField(max_length=50, unique=True)
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
 
     class Meta:
+        """指定角色表名为 system_role。"""
         db_table = 'system_role'
 
     def __str__(self):
+        """返回角色名称作为字符串表示。
+
+        Returns:
+            str: 角色名称。
+        """
         return self.name
 
 
 class UserProfile(models.Model):
+    """用户资料模型，扩展用户角色、语言、强制改密和空闲超时设置。"""
     LANGUAGE_CHOICES = (
         ('zh-hans', '简体中文'),
         ('en', 'English'),
@@ -29,12 +39,22 @@ class UserProfile(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(720)],
         verbose_name='账号无操作登出时间（小时）',
     )
+    default_llm_assistant = models.ForeignKey(
+        'assistant.AssistantConfig',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='默认大模型',
+    )
 
     class Meta:
+        """指定用户资料表名为 system_user_profile。"""
         db_table = 'system_user_profile'
 
 
 class AuditLog(models.Model):
+    """审计日志模型，记录操作者、动作、对象、结果、分类和错误等审计信息。"""
     CATEGORY_BUSINESS = 'business'
     CATEGORY_SYSTEM = 'system'
     CATEGORY_CHOICES = (
@@ -57,5 +77,6 @@ class AuditLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """指定审计日志表名并按创建时间倒序排列。"""
         db_table = 'system_audit_log'
         ordering = ['-created_at']

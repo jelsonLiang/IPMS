@@ -1,3 +1,5 @@
+"""实现用户管理、操作日志、账户信息、密码与语言设置等视图。"""
+
 from django.contrib.auth import authenticate, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -13,12 +15,16 @@ from decimal import Decimal, InvalidOperation
 import json
 
 from .models import AuditLog, Role, UserProfile
+from assistant.services import _visible_assistants
 from business.constants import PAGE_SIZE_CHOICES, RECORD_EDIT_ROLES
 from business.views import (
     _list_page_args, _orm_list_context, _pagination_info, _sort_state, _visible_columns,
 )
-from core.constants import LIST_COLUMNS, ORM_SORT_FIELDS, UI_LANGUAGE_CHOICES, USER_ROLE_LABELS
-from core.middleware import DEFAULT_IDLE_TIMEOUT_HOURS, idle_timeout_hours_for
+from core.constants import (
+    DEFAULT_SORT_CONFIG, LIST_COLUMNS, ORM_SORT_FIELDS, UI_LANGUAGE_CHOICES, USER_ROLE_LABELS,
+)
+from core.list_views import list_login_required, render_list
+from core.middleware import DEFAULT_IDLE_TIMEOUT_HOURS
 from core.services import (
     _audit, _audit_failure, _canonical_user_role_code, _can_manage_users,
     _json_body, _parse_idle_timeout_hours, _role_assignable, _role_change_allowed,
@@ -27,9 +33,32 @@ from core.services import (
 )
 
 
+def _default_order_fields(page_key):
+    """按统一默认排序配置生成 ORM 查询的排序字段列表。
 
-@login_required
+    Args:
+        page_key (str): 列表页标识。
+
+    Returns:
+        list[str]: 可直接传入 order_by 的字段列表。
+    """
+    fields = []
+    for key, direction in DEFAULT_SORT_CONFIG[page_key]:
+        field = ORM_SORT_FIELDS[page_key].get(key, key)
+        fields.append(f'-{field}' if direction == 'desc' else field)
+    return fields
+
+
+@list_login_required
 def users(request):
+    """展示带搜索、筛选、排序和分页的用户与权限管理页面。
+
+    Args:
+        request: 当前 HTTP 请求，包含查询参数和登录用户。
+
+    Returns:
+        HttpResponse: 用户管理页面，或当前角色无权限时的拒绝响应。
+    """
     context = base_context(request, 'users')
     if not context['can_user_admin']:
         return HttpResponseForbidden('当前角色无用户管理权限')
@@ -57,8 +86,7 @@ def users(request):
         if sort_state['order'] == 'desc':
             order_fields = [f'-{field}' for field in order_fields]
     else:
-        # 默认按创建时间增序，最早创建的用户排在前面
-        order_fields = ['date_joined']
+        order_fields = _default_order_fields('users')
     rows = []
     for account in queryset.order_by(*order_fields)[offset:offset + page_size]:
         rows.append({
@@ -66,7 +94,6 @@ def users(request):
             'name': f'{account.last_name}{account.first_name}'.strip() or '—',
             'role': account.profile.role.name if hasattr(account, 'profile') and account.profile else '未分配',
             'is_active': account.is_active,
-            'idle_timeout_hours': f'{idle_timeout_hours_for(account)} 小时',
             'date_joined': timezone.localtime(account.date_joined).strftime('%Y-%m-%d %H:%M') if account.date_joined else '—',
             'last_login': timezone.localtime(account.last_login).strftime('%Y-%m-%d %H:%M') if account.last_login else '—',
         })
@@ -90,7 +117,7 @@ def users(request):
         'current_username': request.user.username,
         'can_edit_role': scope['can_edit_role'],
     }
-    return render(request, 'accounts/users.html', context)
+    return render_list(request, 'accounts/users.html', context)
 
 
 ROLE_SNAPSHOT_LABELS = {
@@ -99,8 +126,16 @@ ROLE_SNAPSHOT_LABELS = {
 }
 
 
-@login_required
+@list_login_required
 def audit_log(request):
+    """展示按角色权限过滤的业务或系统操作日志列表。
+
+    Args:
+        request: 当前 HTTP 请求，包含日志页签、查询筛选与分页参数。
+
+    Returns:
+        HttpResponse: 操作日志页面，或当前角色无权限时的拒绝响应。
+    """
     ctx = base_context(request, 'audit')
     if not ctx['can_audit']:
         return HttpResponseForbidden('当前角色无操作日志权限')
@@ -151,7 +186,7 @@ def audit_log(request):
         field = sort_state['field']
         order_fields = [f'-{field}' if sort_state['order'] == 'desc' else field, '-id']
     else:
-        order_fields = ['-created_at', '-id']
+        order_fields = _default_order_fields(page_key)
     rows = []
     for log in queryset.order_by(*order_fields)[offset:offset + page_size]:
         if log.actor:
@@ -160,12 +195,15 @@ def audit_log(request):
             actor_label = f'游客@{log.ip_address or "-"}'
         else:
             actor_label = '系统'
+        result_label = log.result
+        if log.result == AuditLog.RESULT_FAILURE and log.error:
+            result_label = f'失败：{log.error}'
         row = {
             'created_at': timezone.localtime(log.created_at).strftime('%Y-%m-%d %H:%M:%S'),
             'actor': actor_label,
             'role_snapshot': ROLE_SNAPSHOT_LABELS.get(log.role_snapshot, log.role_snapshot or '—'),
             'action': log.action,
-            'result': log.result,
+            'result': result_label,
         }
         if is_system:
             row['ip_address'] = log.ip_address or '—'
@@ -182,16 +220,24 @@ def audit_log(request):
     )
     context['log_tab'] = log_tab
     context['show_system_tab'] = ctx['show_system_tab']
-    return render(request, 'accounts/audit.html', context)
+    return render_list(request, 'accounts/audit.html', context)
 
 
 @login_required
-def account_profile(request):
-    context = base_context(request, 'profile')
+def account_settings(request):
+    """展示用户设置页，集中呈现账号资料、密码修改与语言设置。
+
+    Args:
+        request: 当前 HTTP 请求，用于获取登录用户和构建页面上下文。
+
+    Returns:
+        HttpResponse: 用户设置页面。
+    """
+    context = base_context(request, 'settings')
     user = request.user
     full_name = f'{user.last_name}{user.first_name}'.strip()
     context.update({
-        'title': '用户信息',
+        'title': '用户设置',
         'account_user': user,
         'account_name': full_name or user.username,
         'account_username': user.username,
@@ -201,19 +247,54 @@ def account_profile(request):
         'account_joined': timezone.localtime(user.date_joined).strftime('%Y-%m-%d %H:%M'),
         'account_last_login': timezone.localtime(user.last_login).strftime('%Y-%m-%d %H:%M') if user.last_login else '—',
         'account_language': context['language_label'],
+        'current_language': context.get('ui_language', 'zh-hans'),
     })
-    return render(request, 'accounts/profile.html', context)
+    llm_assistants = _visible_assistants(request).filter(
+        assistant_type='llm', enabled=True,
+    ).order_by('name', 'id')
+    context.update({
+        'llm_choices': [(assistant.id, assistant.name) for assistant in llm_assistants],
+        'current_default_llm': getattr(user.profile, 'default_llm_assistant_id', None),
+    })
+    return render(request, 'accounts/settings.html', context)
+
+
+@login_required
+def account_profile(request):
+    """重定向旧的用户信息页到用户设置页，避免旧书签失效。
+
+    Args:
+        request: 当前 HTTP 请求。
+
+    Returns:
+        HttpResponseRedirect: 跳转到用户设置页。
+    """
+    return redirect('account-settings')
 
 
 @login_required
 def account_password(request):
-    context = base_context(request, 'password')
-    context['title'] = '密码修改'
-    return render(request, 'accounts/change_password.html', context)
+    """重定向旧的密码修改页到用户设置页，避免旧书签失效。
+
+    Args:
+        request: 当前 HTTP 请求。
+
+    Returns:
+        HttpResponse: 跳转到用户设置页面。
+    """
+    return redirect('account-settings')
 
 
 @login_required
 def account_about(request):
+    """展示系统版本、模块、架构和部署信息。
+
+    Args:
+        request: 当前 HTTP 请求，用于构建页面上下文。
+
+    Returns:
+        HttpResponse: 关于页面。
+    """
     context = base_context(request, 'about')
     context.update({
         'title': '关于',
@@ -227,6 +308,14 @@ def account_about(request):
 
 @login_required
 def account_help(request):
+    """展示系统帮助页面。
+
+    Args:
+        request: 当前 HTTP 请求，用于构建页面上下文。
+
+    Returns:
+        HttpResponse: 帮助页面。
+    """
     context = base_context(request, 'help')
     context['title'] = '帮助'
     return render(request, 'accounts/help.html', context)
@@ -236,6 +325,14 @@ def account_help(request):
 @login_required
 @require_POST
 def api_change_password(request):
+    """校验当前密码并更新登录用户密码，清除强制修改标记。
+
+    Args:
+        request: 当前 HTTP 请求，请求体包含当前密码、新密码和确认密码。
+
+    Returns:
+        JsonResponse: 修改结果，失败时返回错误原因。
+    """
     data = _json_body(request)
     current_password = data.get('current_password') or ''
     new_password = data.get('new_password') or ''
@@ -270,6 +367,14 @@ def api_change_password(request):
 @login_required
 @require_POST
 def api_change_language(request):
+    """校验并切换当前界面语言，同时保存到会话和用户资料。
+
+    Args:
+        request: 当前 POST 请求，包含目标语言。
+
+    Returns:
+        JsonResponse: 切换结果，失败时返回错误原因。
+    """
     data = _json_body(request)
     language = str(data.get('language') or '')
     if language not in UI_LANGUAGE_LABELS:
@@ -286,9 +391,60 @@ def api_change_language(request):
     return JsonResponse({'ok': True, 'language': language})
 
 
+@audit_write_failure('default_llm_change', category=AuditLog.CATEGORY_SYSTEM, action_label='设置默认大模型')
+@login_required
+@require_POST
+def api_change_default_llm(request):
+    """设置或清除当前用户的默认大模型助手。
+
+    Args:
+        request: 当前 POST 请求，包含 assistant_id（空表示清除）。
+
+    Returns:
+        JsonResponse: 设置结果，失败时返回错误原因。
+    """
+    data = _json_body(request)
+    raw_id = str(data.get('assistant_id') or '').strip()
+    assistant = None
+    if raw_id:
+        try:
+            assistant_id = int(raw_id)
+        except (TypeError, ValueError):
+            return JsonResponse({'detail': '大模型助手无效'}, status=400)
+        assistant = _visible_assistants(request).filter(
+            id=assistant_id, assistant_type='llm', enabled=True,
+        ).first()
+        if not assistant:
+            return JsonResponse({'detail': '大模型助手无效'}, status=400)
+
+    try:
+        profile = request.user.profile
+        profile.default_llm_assistant = assistant
+        profile.save(update_fields=['default_llm_assistant'])
+    except (UserProfile.DoesNotExist, AttributeError):
+        return JsonResponse({'detail': '用户资料不存在'}, status=400)
+    _audit(request, 'default_llm_change', 'user', request.user.username, {
+        'assistant_id': assistant.id if assistant else None,
+        'assistant_name': assistant.name if assistant else '',
+    }, category=AuditLog.CATEGORY_SYSTEM, action_label='设置默认大模型')
+    return JsonResponse({
+        'ok': True,
+        'assistant_id': assistant.id if assistant else None,
+        'assistant_name': assistant.name if assistant else '',
+    })
+
+
 @login_required
 @require_POST
 def verify_delete_password(request):
+    """校验请求中提交的密码是否与当前用户密码一致。
+
+    Args:
+        request: 当前 POST 请求，包含待校验密码。
+
+    Returns:
+        JsonResponse: 校验结果，密码错误时返回 403。
+    """
     data = _json_body(request)
     if not request.user.check_password(str(data.get('password') or '')):
         return JsonResponse({'detail': '密码错误'}, status=403)
@@ -301,6 +457,14 @@ def verify_delete_password(request):
 @login_required
 @require_POST
 def create_user(request):
+    """在权限和角色约束下创建新用户及用户资料。
+
+    Args:
+        request: 当前 POST 请求，包含用户名、密码、角色及可选资料字段。
+
+    Returns:
+        JsonResponse: 创建结果，失败时返回权限或参数错误。
+    """
     if not _can_manage_users(request):
         return JsonResponse({'detail': '无用户管理权限'}, status=403)
     data = _json_body(request)
