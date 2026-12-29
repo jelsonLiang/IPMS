@@ -195,8 +195,41 @@ html[data-embed="1"] .toast-stack { top: 16px; }
 .negative { color: #50c7a1; }
 .dashboard-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 12px; margin-top: 12px; }
 .chart-card { height: 268px; padding: 16px 18px; border: 1px solid #26344d; border-radius: 9px; background: #151f33; }
+.chart-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .chart-card header span { display: block; color: #dce5f5; font-size: 13px; }
 .chart-card header small { display: block; margin-top: 4px; color: #7f90aa; font-size: 10px; }
+.chart-legend { display: flex; align-items: center; gap: 12px; flex-shrink: 0; padding-top: 2px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 5px; color: #8da0c3; font-size: 10px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.legend-sales { background: #4078ef; }
+.legend-outbound { background: #35b98b; }
+.legend-inbound { background: #ef7c88; }
+.line-chart { display: block; width: 100%; height: 172px; margin-top: 14px; overflow: visible; }
+.line-sales { stroke: #4078ef; stroke-width: 1.6; }
+.line-outbound { stroke: #35b98b; stroke-width: 1.6; }
+.line-inbound { stroke: #ef7c88; stroke-width: 1.6; }
+.chart-axis-labels { display: flex; justify-content: space-between; margin-top: 8px; }
+.chart-axis-labels span { flex: 1; text-align: center; color: #7f90aa; font-size: 9px; }
+.hbar-list { height: 190px; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 6px 2px 0; }
+.hbar-row { display: grid; grid-template-columns: 88px 1fr 54px; align-items: center; gap: 8px; }
+.hbar-label { color: #b7c5dc; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbar-track { height: 10px; border-radius: 5px; background: #27344d; overflow: hidden; }
+.hbar-fill { display: block; height: 100%; border-radius: 5px; background: #4078ef; }
+.hbar-fill.palette { background: #35b98b; }
+.hbar-value { color: #8da0c3; font-size: 10px; text-align: right; white-space: nowrap; }
+.progress-list { display: flex; flex-direction: column; gap: 16px; padding: 6px 2px 0; }
+.progress-row { display: flex; flex-direction: column; gap: 7px; }
+.progress-head { display: flex; justify-content: space-between; align-items: center; }
+.progress-head span { color: #b7c5dc; font-size: 12px; }
+.progress-head em { font-style: normal; color: #8da0c3; font-size: 12px; }
+.progress-track { height: 10px; border-radius: 5px; background: #27344d; overflow: hidden; }
+.progress-fill { display: block; height: 100%; border-radius: 5px; background: #4078ef; }
+.progress-fill.palette { background: #35b98b; }
+.contract-progress-card { height: auto; min-height: 268px; }
+.contract-rank { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.contract-rank li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 6px; background: #1a263a; }
+.contract-rank-name { color: #b7c5dc; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contract-rank-rates { color: #8da0c3; font-size: 10px; white-space: nowrap; }
 .bar-chart { height: 205px; display: flex; align-items: end; gap: 13px; padding: 20px 8px 0; border-bottom: 1px solid #293650; }
 .bar-column { height: 175px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: end; }
 .bar { width: 100%; max-width: 30px; min-height: 3px; border-radius: 4px 4px 0 0; background: #4078ef; }

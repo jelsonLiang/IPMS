@@ -59,13 +59,58 @@ def dashboard(request):
         'SELECT COUNT(*) AS count, COALESCE(SUM(inventory_amount),0) AS amount '
         'FROM relationship_inventory WHERE inventory_amount > 0',
         {'count': 0, 'amount': 0})
-    trend = safe_business_rows(
+    # 月度经营趋势：销售 / 出库 / 入库金额（近 12 个月，含跨月补齐）
+    sales_trend = safe_business_rows(
         'SELECT DATE_FORMAT(sales_date,%s) AS month, '
         'COALESCE(SUM(order_amount),0) AS amount FROM relationship_sales '
         'GROUP BY DATE_FORMAT(sales_date,%s) ORDER BY month DESC LIMIT 12',
         params=['%Y-%m', '%Y-%m'])
-    trend = list(reversed(trend))
-    trend_max = max([row['amount'] or 0 for row in trend], default=0)
+    outbound_trend = safe_business_rows(
+        'SELECT DATE_FORMAT(outbound_time,%s) AS month, '
+        'COALESCE(SUM(outbound_order_amount),0) AS amount FROM relationship_outbound '
+        'GROUP BY DATE_FORMAT(outbound_time,%s) ORDER BY month DESC LIMIT 12',
+        params=['%Y-%m', '%Y-%m'])
+    inbound_trend = safe_business_rows(
+        'SELECT DATE_FORMAT(inbound_time,%s) AS month, '
+        'COALESCE(SUM(inbound_order_amount),0) AS amount FROM relationship_inbound '
+        'GROUP BY DATE_FORMAT(inbound_time,%s) ORDER BY month DESC LIMIT 12',
+        params=['%Y-%m', '%Y-%m'])
+
+    def _trend_index(rows):
+        return {str(row['month']): float(row['amount'] or 0) for row in rows}
+
+    sales_map = _trend_index(sales_trend)
+    outbound_map = _trend_index(outbound_trend)
+    inbound_map = _trend_index(inbound_trend)
+    trend_months = sorted(set(sales_map) | set(outbound_map) | set(inbound_map))[-12:]
+    trend_series = {
+        'sales': [sales_map.get(month, 0) for month in trend_months],
+        'outbound': [outbound_map.get(month, 0) for month in trend_months],
+        'inbound': [inbound_map.get(month, 0) for month in trend_months],
+    }
+    trend_max = max(
+        max(trend_series['sales'], default=0),
+        max(trend_series['outbound'], default=0),
+        max(trend_series['inbound'], default=0),
+    )
+
+    def _trend_points(values):
+        count = len(values)
+        if count < 2 or trend_max <= 0:
+            return ''
+        return ' '.join(
+            f'{round(index * 100 / (count - 1), 2)},'
+            f'{round(100 - (value / trend_max) * 100, 2)}'
+            for index, value in enumerate(values)
+        )
+
+    trend_points = {
+        'sales': _trend_points(trend_series['sales']),
+        'outbound': _trend_points(trend_series['outbound']),
+        'inbound': _trend_points(trend_series['inbound']),
+    }
+    trend_months = [f'{month[5:]}月' for month in trend_months]
+
     contract_execution = safe_business_rows(
         'SELECT id, contract_name, scale, scale_production_done, scale_inbound_done, '
         'CASE WHEN scale > 0 THEN ROUND(scale_production_done / scale * 100, 2) ELSE 0 END '
@@ -78,6 +123,52 @@ def dashboard(request):
     inbound_done = float(contracts.get('inbound_done') or 0)
     contracts['production_rate'] = round(production_done / scale * 100, 2) if scale else 0
     contracts['inbound_rate'] = round(inbound_done / scale * 100, 2) if scale else 0
+    contracts['production_rate'] = min(100.0, max(0.0, contracts['production_rate']))
+    contracts['inbound_rate'] = min(100.0, max(0.0, contracts['inbound_rate']))
+
+    # 毛利率：出库利润 ÷ 出库营收
+    outbound_revenue = float(outbound.get('revenue') or 0)
+    margin_rate = round(float(outbound.get('profit') or 0) / outbound_revenue * 100, 2) \
+        if outbound_revenue else 0
+
+    # 库存总价值：库存数量 × 销售净价（净价缺失回退销售价）
+    inventory_value = safe_business_row(
+        'SELECT COALESCE(SUM(i.inventory_amount * COALESCE(p.net_price, p.price, 0)), 0) AS value '
+        'FROM relationship_inventory i LEFT JOIN product p ON p.id = i.product_id '
+        'WHERE i.inventory_amount > 0', {'value': 0})
+
+    # 本月新增订单（自然月）
+    month_sales_rows = safe_business_rows(
+        'SELECT COUNT(*) AS count, COALESCE(SUM(order_amount), 0) AS amount '
+        'FROM relationship_sales WHERE DATE_FORMAT(sales_date, %s) = DATE_FORMAT(NOW(), %s)',
+        params=['%Y-%m', '%Y-%m'])
+    month_sales = month_sales_rows[0] if month_sales_rows else {'count': 0, 'amount': 0}
+
+    # 在架产品占比
+    product_total = int(products.get('total') or 0)
+    product_active = int(products.get('active') or 0)
+    product_rate = round(product_active / product_total * 100, 2) if product_total else 0
+
+    supplier_count = safe_business_row('SELECT COUNT(*) AS count FROM supplier', {'count': 0})
+    customer_count = safe_business_row('SELECT COUNT(*) AS count FROM customer', {'count': 0})
+
+    # 客户销售额 Top10
+    top_customers = safe_business_rows(
+        'SELECT COALESCE(c.customer_name, %s) AS name, '
+        'COALESCE(SUM(s.order_amount), 0) AS amount '
+        'FROM relationship_sales s LEFT JOIN customer c ON c.id = s.customer_id '
+        'GROUP BY s.customer_id, c.customer_name ORDER BY amount DESC LIMIT 10',
+        params=['未命名客户'])
+    customer_max = max([float(row['amount'] or 0) for row in top_customers], default=0)
+
+    # 仓库库存分布
+    warehouse_stock = safe_business_rows(
+        'SELECT COALESCE(w.name, %s) AS name, COALESCE(SUM(i.inventory_amount), 0) AS amount '
+        'FROM relationship_inventory i LEFT JOIN warehouses w ON w.id = i.warehouses_id '
+        'WHERE i.inventory_amount > 0 GROUP BY i.warehouses_id, w.name ORDER BY amount DESC LIMIT 8',
+        params=['未命名仓库'])
+    warehouse_max = max([float(row['amount'] or 0) for row in warehouse_stock], default=0)
+
     context.update({
         'sales': sales,
         'outbound': outbound,
@@ -85,8 +176,18 @@ def dashboard(request):
         'products': products,
         'contracts': contracts,
         'inventory': inventory,
-        'trend': trend,
-        'trend_max': trend_max,
+        'margin_rate': margin_rate,
+        'product_rate': product_rate,
+        'inventory_value': inventory_value,
+        'month_sales': month_sales,
+        'supplier_count': supplier_count,
+        'customer_count': customer_count,
+        'trend_months': trend_months,
+        'trend_points': trend_points,
+        'top_customers': top_customers,
+        'customer_max': customer_max,
+        'warehouse_stock': warehouse_stock,
+        'warehouse_max': warehouse_max,
         'contract_execution': contract_execution,
     })
     sqlbot_assistants = []

@@ -53,30 +53,59 @@
       <em class="positive">{{ sales.count }} 笔销售订单</em>
     </article>
     <article class="metric-card">
-      <div><span>出库成本</span><small>出库关系表</small></div>
-      <strong>¥{{ outbound.cost|wan }} 万元</strong>
-      <em class="negative">{{ outbound.count }} 笔出库单</em>
+      <div><span>毛利率</span><small>出库利润 ÷ 出库营收</small></div>
+      <strong>{{ margin_rate|floatformat:2 }}%</strong>
+      <em class="{% if margin_rate >= 0 %}positive{% else %}negative{% endif %}">出库利润 ¥{{ outbound.profit|wan }} 万元</em>
     </article>
     <article class="metric-card">
       <div><span>出库利润</span><small>成本与营收差额</small></div>
       <strong>¥{{ outbound.profit|wan }} 万元</strong>
       <em class="positive">营收 ¥{{ outbound.revenue|wan }} 万元</em>
     </article>
+    <article class="metric-card">
+      <div><span>出库成本</span><small>出库关系表</small></div>
+      <strong>¥{{ outbound.cost|wan }} 万元</strong>
+      <em class="negative">{{ outbound.count }} 笔出库单</em>
+    </article>
+    <article class="metric-card">
+      <div><span>库存总价值</span><small>按销售净价估算</small></div>
+      <strong>¥{{ inventory_value.value|wan }} 万元</strong>
+      <em class="positive">库存 {{ inventory.amount|floatformat:2 }}</em>
+    </article>
+    <article class="metric-card">
+      <div><span>本月新增订单</span><small>自然月累计</small></div>
+      <strong>{{ month_sales.count }} 笔</strong>
+      <em class="positive">本月销售额 ¥{{ month_sales.amount|wan }} 万元</em>
+    </article>
+    <article class="metric-card">
+      <div><span>在架产品占比</span><small>在架 / 全部产品</small></div>
+      <strong>{{ product_rate|floatformat:2 }}%</strong>
+      <em class="positive">在架 {{ products.active }} / 共 {{ products.total }}</em>
+    </article>
   </div>
 
   <div class="dashboard-grid">
     <article class="chart-card chart-wide">
-      <header><div><span>销售趋势</span><small>按下单月份统计销售额（万元）</small></div></header>
-      <div class="bar-chart" aria-label="销售趋势柱状图">
-        {% for item in trend %}
-        <div class="bar-column">
-          <span class="bar" style="height: {% if trend_max %}{% widthratio item.amount trend_max 72 %}{% else %}3{% endif %}px" title="{{ item.month }}：¥{{ item.amount|wan }} 万元"></span>
-          <small>{{ item.month|slice:"5:" }}月</small>
+      <header>
+        <div><span>月度经营趋势</span><small>销售 / 出库 / 入库金额（万元）</small></div>
+        <div class="chart-legend">
+          <span><i class="legend-dot legend-sales"></i>销售</span>
+          <span><i class="legend-dot legend-outbound"></i>出库</span>
+          <span><i class="legend-dot legend-inbound"></i>入库</span>
         </div>
-        {% empty %}
-        <div class="chart-empty">暂无销售趋势数据</div>
-        {% endfor %}
+      </header>
+      {% if trend_points.sales or trend_points.outbound or trend_points.inbound %}
+      <svg class="line-chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="月度经营趋势折线图">
+        <polyline class="line-sales" points="{{ trend_points.sales }}" fill="none" vector-effect="non-scaling-stroke"></polyline>
+        <polyline class="line-outbound" points="{{ trend_points.outbound }}" fill="none" vector-effect="non-scaling-stroke"></polyline>
+        <polyline class="line-inbound" points="{{ trend_points.inbound }}" fill="none" vector-effect="non-scaling-stroke"></polyline>
+      </svg>
+      <div class="chart-axis-labels">
+        {% for label in trend_months %}<span>{{ label }}</span>{% endfor %}
       </div>
+      {% else %}
+      <div class="chart-empty">暂无经营趋势数据</div>
+      {% endif %}
     </article>
     <article class="chart-card">
       <header><div><span>产品与合同</span><small>在架及生效状态</small></div></header>
@@ -91,13 +120,65 @@
     </article>
   </div>
 
+  <div class="dashboard-grid">
+    <article class="chart-card chart-wide">
+      <header><div><span>客户销售额 Top10</span><small>按销售订单金额排名（万元）</small></div></header>
+      <div class="hbar-list">
+        {% for item in top_customers %}
+        <div class="hbar-row">
+          <span class="hbar-label" title="{{ item.name }}">{{ item.name }}</span>
+          <div class="hbar-track"><span class="hbar-fill" style="width: {% if customer_max %}{% widthratio item.amount customer_max 100 %}{% else %}0{% endif %}%"></span></div>
+          <span class="hbar-value">¥{{ item.amount|wan }}万</span>
+        </div>
+        {% empty %}
+        <div class="chart-empty">暂无客户销售数据</div>
+        {% endfor %}
+      </div>
+    </article>
+    <article class="chart-card">
+      <header><div><span>仓库库存分布</span><small>按库存数量排名</small></div></header>
+      <div class="hbar-list">
+        {% for item in warehouse_stock %}
+        <div class="hbar-row">
+          <span class="hbar-label" title="{{ item.name }}">{{ item.name }}</span>
+          <div class="hbar-track"><span class="hbar-fill palette" style="width: {% if warehouse_max %}{% widthratio item.amount warehouse_max 100 %}{% else %}0{% endif %}%"></span></div>
+          <span class="hbar-value">{{ item.amount|floatformat:2 }}</span>
+        </div>
+        {% empty %}
+        <div class="chart-empty">暂无仓库库存数据</div>
+        {% endfor %}
+      </div>
+    </article>
+  </div>
+
+  <article class="chart-card contract-progress-card">
+    <header><div><span>合同执行进度</span><small>生产完成率与入库完成率</small></div></header>
+    <div class="progress-list">
+      <div class="progress-row">
+        <div class="progress-head"><span>合同生产完成率</span><em>{{ contracts.production_rate|floatformat:2 }}%</em></div>
+        <div class="progress-track"><span class="progress-fill" style="width: {{ contracts.production_rate|floatformat:2 }}%"></span></div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-head"><span>合同入库完成率</span><em>{{ contracts.inbound_rate|floatformat:2 }}%</em></div>
+        <div class="progress-track"><span class="progress-fill palette" style="width: {{ contracts.inbound_rate|floatformat:2 }}%"></span></div>
+      </div>
+      {% if contract_execution %}
+      <ul class="contract-rank">
+        {% for item in contract_execution %}
+        <li><span class="contract-rank-name" title="{{ item.contract_name }}">{{ item.contract_name }}</span><span class="contract-rank-rates">生产 {{ item.production_rate|floatformat:2 }}% · 入库 {{ item.inbound_rate|floatformat:2 }}%</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </article>
+
   <div class="summary-grid">
     <article><span>在架产品</span><strong>{{ products.active }}</strong><small>共 {{ products.total }} 个产品</small></article>
     <article><span>有效合同</span><strong>{{ contracts.active }}</strong><small>共 {{ contracts.total }} 个合同</small></article>
     <article><span>库存数量</span><strong>{{ inventory.amount|floatformat:2 }}</strong><small>库存为 0 自动隐藏</small></article>
     <article><span>入库金额</span><strong>¥{{ inbound.amount|wan }} 万元</strong><small>{{ inbound.count }} 张入库单</small></article>
-    <article><span>合同生产完成率</span><strong>{{ contracts.production_rate|floatformat:2 }}%</strong><small>已安排 {{ contracts.production_done|wan }} 万元</small></article>
-    <article><span>合同入库完成率</span><strong>{{ contracts.inbound_rate|floatformat:2 }}%</strong><small>已入库 {{ contracts.inbound_done|wan }} 万元</small></article>
+    <article><span>供应商数量</span><strong>{{ supplier_count.count }}</strong><small>合作供应商</small></article>
+    <article><span>客户数量</span><strong>{{ customer_count.count }}</strong><small>合作客户</small></article>
   </div>
   {% endif %}
 </section>
