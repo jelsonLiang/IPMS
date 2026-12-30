@@ -161,6 +161,7 @@ import {escapeHtml, toast, getJson, postJson} from './core-utils.js';
   let panelBusy = false;
   let desiredOpen = false;
   let widgetReady = false;
+  let widgetError = '';
   let lastChatContainerVisible = false;
   let hookedContainer = null;
   let internalDisplaySet = false;
@@ -350,7 +351,7 @@ import {escapeHtml, toast, getJson, postJson} from './core-utils.js';
     desiredOpen = open;
     ensureWidgetReady((isReady) => {
       if (!isReady) {
-        if (open) toast('SQLBot 小助手未就绪，请检查助手配置或稍后重试', 'error');
+        if (open) toast(widgetError || 'SQLBot 小助手未就绪，请检查助手配置或稍后重试', 'error');
         return;
       }
       reconcilePanel();
@@ -490,10 +491,15 @@ import {escapeHtml, toast, getJson, postJson} from './core-utils.js';
   async function assistantLoadWidgetConfig() {
     if (assistantState.widgetChecked) return Boolean(sqlbotWidgetButton());
     assistantState.widgetChecked = true;
+    widgetError = '';
     try {
       const result = await getJson('/api/assistants/sqlbot/widget/');
       const config = result.data;
-      if (!config || !config.app_id) return false;
+      if (!config || !config.app_id) {
+        widgetError = '尚未配置启用的 SQLBot 浮窗助手，请先在智能助手管理中添加';
+        assistantState.widgetChecked = false;
+        return false;
+      }
       assistantState.widgetAppId = String(config.app_id);
       assistantState.widgetBaseUrl = String(config.base_url || 'http://127.0.0.1:8000').replace(/\/$/, '');
       const scriptId = 'sqlbot-assistant-float-script-' + assistantState.widgetAppId;
@@ -516,10 +522,15 @@ import {escapeHtml, toast, getJson, postJson} from './core-utils.js';
       if (ready) {
         applySqlbotLayoutFix();
         setTimeout(applySqlbotLayoutFix, 800);
+        return true;
       }
-      return ready;
+      widgetError = `无法加载 SQLBot 助手组件（${assistantState.widgetBaseUrl}/assistant.js），请检查地址、网络及 SQLBot 跨域白名单`;
+      assistantState.widgetChecked = false;
+      return false;
     } catch (error) {
       assistantState.widgetAppId = null;
+      widgetError = error.message || '加载 SQLBot 助手配置失败';
+      assistantState.widgetChecked = false;
       return false;
     }
   }

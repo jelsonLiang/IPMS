@@ -443,16 +443,20 @@ def sqlbot_widget_config(request):
     if not config:
         return JsonResponse({'data': None})
     app_id = config.widget_app_id
-    if not app_id:
-        try:
-            app_id = _sqlbot_ensure_widget_app(
-                config.widget_base_url, config.access_key, config.secret_key,
-                request.build_absolute_uri('/').rstrip('/'),
-            )
+    try:
+        ensured_app_id = _sqlbot_ensure_widget_app(
+            config.widget_base_url, config.access_key, config.secret_key,
+            request.build_absolute_uri('/').rstrip('/'),
+            timeout=5,
+        )
+    except ValueError as exc:
+        if not app_id:
+            return JsonResponse({'detail': str(exc)}, status=502)
+    else:
+        if ensured_app_id and ensured_app_id != app_id:
+            app_id = ensured_app_id
             config.widget_app_id = app_id
             config.save(update_fields=['widget_app_id', 'updated_at'])
-        except ValueError as exc:
-            return JsonResponse({'detail': str(exc)}, status=502)
     return JsonResponse({'data': {
         'assistant_id': config.id,
         'app_id': app_id,

@@ -484,13 +484,14 @@ def _clean_assistant_data(data, request, existing=None):
     }
 
 
-def _sqlbot_admin_token(base_url, username, password):
+def _sqlbot_admin_token(base_url, username, password, timeout=20):
     """调用 SQLBot 管理端 /api/v1/mcp/access_token 接口获取管理员 Token。
 
     Args:
         base_url (str | None): SQLBot 服务基础地址，为空时使用默认地址。
         username (str): 管理员用户名。
         password (str): 管理员密码。
+        timeout (int): 请求超时秒数。
 
     Returns:
         str: SQLBot 管理端访问 Token。
@@ -502,7 +503,7 @@ def _sqlbot_admin_token(base_url, username, password):
     body = json.dumps({'username': username, 'password': password}).encode()
     request_obj = urllib.request.Request(url, data=body, headers={'Content-Type': 'application/json'}, method='POST')
     try:
-        with urllib.request.urlopen(request_obj, timeout=20) as response:
+        with urllib.request.urlopen(request_obj, timeout=timeout) as response:
             payload = json.loads(response.read().decode('utf-8'))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode('utf-8', 'ignore')[:200]
@@ -516,7 +517,7 @@ def _sqlbot_admin_token(base_url, username, password):
     return str(token)
 
 
-def _sqlbot_admin_json(base_url, token, path, method='GET', payload=None):
+def _sqlbot_admin_json(base_url, token, path, method='GET', payload=None, timeout=20):
     """携带 Bearer Token 调用 SQLBot 管理端 JSON 接口并返回业务数据。
 
     Args:
@@ -525,6 +526,7 @@ def _sqlbot_admin_json(base_url, token, path, method='GET', payload=None):
         path (str): 接口路径。
         method (str): HTTP 方法。
         payload (dict | None): 请求体数据。
+        timeout (int): 请求超时秒数。
 
     Returns:
         dict | list | None: 响应的 data 字段；无 data 字段时返回原始响应载荷。
@@ -541,7 +543,7 @@ def _sqlbot_admin_json(base_url, token, path, method='GET', payload=None):
         method=method,
     )
     try:
-        with urllib.request.urlopen(request_obj, timeout=20) as response:
+        with urllib.request.urlopen(request_obj, timeout=timeout) as response:
             payload = json.loads(response.read().decode('utf-8'))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode('utf-8', 'ignore')[:200]
@@ -553,12 +555,13 @@ def _sqlbot_admin_json(base_url, token, path, method='GET', payload=None):
     return payload.get('data') if isinstance(payload, dict) else payload
 
 
-def _sqlbot_widget_datasource_ids(base_url, token):
+def _sqlbot_widget_datasource_ids(base_url, token, timeout=20):
     """使用 Widget Token 调用 /api/v1/mcp/mcp_ds_list 接口提取数据源 ID 列表。
 
     Args:
         base_url (str): SQLBot 服务基础地址。
         token (str): Widget 或 MCP 访问 Token。
+        timeout (int): 请求超时秒数。
 
     Returns:
         list: 数据源 ID 列表；请求失败或响应无法识别时返回空列表。
@@ -571,7 +574,7 @@ def _sqlbot_widget_datasource_ids(base_url, token):
         method='POST',
     )
     try:
-        with urllib.request.urlopen(request_obj, timeout=20) as response:
+        with urllib.request.urlopen(request_obj, timeout=timeout) as response:
             payload = json.loads(response.read().decode('utf-8'))
     except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, ValueError):
         return []
@@ -581,7 +584,7 @@ def _sqlbot_widget_datasource_ids(base_url, token):
     return [item['id'] for item in items if isinstance(item, dict) and item.get('id') not in (None, '')] if isinstance(items, list) else []
 
 
-def _sqlbot_ensure_widget_app(base_url, username, password, host_origin):
+def _sqlbot_ensure_widget_app(base_url, username, password, host_origin, timeout=20):
     """确保 SQLBot 管理端存在适用于当前站点域名的 Widget 应用并配置数据源。
 
     Args:
@@ -589,17 +592,18 @@ def _sqlbot_ensure_widget_app(base_url, username, password, host_origin):
         username (str): 管理员用户名。
         password (str): 管理员密码。
         host_origin (str): 当前站点源地址，用于配置允许域名。
+        timeout (int): 请求超时秒数。
 
     Returns:
         str: SQLBot Widget 应用 ID；未取得时为空字符串。
     """
-    token = _sqlbot_admin_token(base_url, username, password)
+    token = _sqlbot_admin_token(base_url, username, password, timeout=timeout)
     base_url = base_url.rstrip('/')
-    apps = _sqlbot_admin_json(base_url, token, '/api/v1/system/assistant')
+    apps = _sqlbot_admin_json(base_url, token, '/api/v1/system/assistant', timeout=timeout)
     apps = apps if isinstance(apps, list) else []
     origin = str(host_origin or '').strip().rstrip('/')
     basics = [app for app in apps if str(app.get('type')) in ('0', '0.0')]
-    datasource_ids = _sqlbot_widget_datasource_ids(base_url, token)
+    datasource_ids = _sqlbot_widget_datasource_ids(base_url, token, timeout=timeout)
 
     def allows_origin(app):
         """判断 SQLBot 应用允许的域名是否包含当前站点来源。
@@ -624,7 +628,7 @@ def _sqlbot_ensure_widget_app(base_url, username, password, host_origin):
             'oid': 1,
             'enable_custom_model': False,
             'custom_model': '',
-        })
+        }, timeout=timeout)
         return str(created.get('id') or '')
 
     app = next((item for item in basics if allows_origin(item)), basics[0])
@@ -645,7 +649,7 @@ def _sqlbot_ensure_widget_app(base_url, username, password, host_origin):
         app['configuration'] = json.dumps(configuration, ensure_ascii=False)
         changed = True
     if changed:
-        _sqlbot_admin_json(base_url, token, '/api/v1/system/assistant', method='PUT', payload=app)
+        _sqlbot_admin_json(base_url, token, '/api/v1/system/assistant', method='PUT', payload=app, timeout=timeout)
     return str(app.get('id') or '')
 
 

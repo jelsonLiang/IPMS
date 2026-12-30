@@ -502,6 +502,47 @@ class AssistantCrudTests(TestCase):
         self.assertEqual(result.status_code, 502)
         self.assertEqual(result.json()['detail'], '密码错误')
 
+    def test_widget_config_syncs_origin_for_current_request(self):
+        self._login('super_assistant')
+        created = self._post('/api/assistants/create/', self._payload(embed_mode='widget'))
+        self.assertEqual(created.status_code, 200)
+        AssistantConfig.objects.filter(id=created.json()['id']).update(widget_app_id='existing-app')
+        self.ensure_widget_app.reset_mock()
+        self.ensure_widget_app.return_value = 'existing-app'
+
+        response = self.client.get('/api/assistants/sqlbot/widget/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['data']['app_id'], 'existing-app')
+        self.ensure_widget_app.assert_called_once()
+        call_args, call_kwargs = self.ensure_widget_app.call_args
+        self.assertEqual(call_args[3], 'http://testserver')
+        self.assertEqual(call_kwargs.get('timeout'), 5)
+
+    def test_widget_config_falls_back_when_origin_sync_fails(self):
+        self._login('super_assistant')
+        created = self._post('/api/assistants/create/', self._payload(embed_mode='widget'))
+        self.assertEqual(created.status_code, 200)
+        AssistantConfig.objects.filter(id=created.json()['id']).update(widget_app_id='existing-app')
+        self.ensure_widget_app.side_effect = ValueError('无法连接 SQLBot')
+
+        response = self.client.get('/api/assistants/sqlbot/widget/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['data']['app_id'], 'existing-app')
+
+    def test_widget_config_returns_error_without_existing_app(self):
+        self._login('super_assistant')
+        created = self._post('/api/assistants/create/', self._payload(embed_mode='widget'))
+        self.assertEqual(created.status_code, 200)
+        AssistantConfig.objects.filter(id=created.json()['id']).update(widget_app_id='')
+        self.ensure_widget_app.side_effect = ValueError('无法连接 SQLBot')
+
+        response = self.client.get('/api/assistants/sqlbot/widget/')
+
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json()['detail'], '无法连接 SQLBot')
+
     def test_sqlbot_config_and_dashboards_are_saved(self):
         self._login('super_assistant')
         dashboards = [{
